@@ -37,6 +37,9 @@ fun AboutSettingsScreen() {
     PreferenceScreen(title = stringResource(R.string.preference_screen_about)) {
         item {
             PreferenceCategory {
+                Preference(
+                    title = "Agentdroid 0.1 · published by Mohab Fawzy",
+                )
                 var appVersion by remember { mutableStateOf<String?>(null) }
                 LaunchedEffect(null) {
                     appVersion = withContext(Dispatchers.IO) {

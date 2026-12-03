@@ -1,5 +1,3 @@
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -30,21 +28,12 @@ android {
         }
     }
     defaultConfig {
-        applicationId = "de.mm20.launcher2"
+        applicationId = "com.mohabfawzy.agentdroid"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = System.getenv("VERSION_CODE_OVERRIDE")?.toIntOrNull() ?: 2026091500
-        versionName = "1.41.0"
+        versionCode = 1
+        versionName = "0.1.0"
         signingConfig = signingConfigs.getByName("debug")
-    }
-
-    signingConfigs {
-        create("gh-actions") {
-            storeFile = file("${System.getenv("RUNNER_TEMP")}/keystore/keystore.jks")
-            storePassword = System.getenv("KEYSTORE_PASSWORD")
-            keyAlias = System.getenv("SIGNING_KEY_ALIAS")
-            keyPassword = System.getenv("SIGNING_KEY_PASSWORD")
-        }
     }
 
     buildTypes {
@@ -61,29 +50,21 @@ android {
             applicationIdSuffix = ".debug"
             isDebuggable = true
         }
-        create("nightly") {
+        create("benchmark") {
             initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += "release"
-            applicationIdSuffix = ".nightly"
-            versionNameSuffix = "-${LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"))}-nightly"
-            signingConfig = signingConfigs.findByName("gh-actions")
-
-            isMinifyEnabled = true
-            isShrinkResources = true
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
-            )
+            isDebuggable = false
         }
 
         flavorDimensions += "variant"
         productFlavors {
-            create("default") {
+            create("personal") {
                 dimension = "variant"
+                isDefault = true
             }
-            create("fdroid") {
+            create("play") {
                 dimension = "variant"
-                versionNameSuffix = "-fdroid"
             }
         }
     }
@@ -165,6 +146,8 @@ dependencies {
     implementation(project(":services:plugins"))
     implementation(project(":core:devicepose"))
     implementation(project(":services:feed"))
+
+    testImplementation(libs.bundles.tests)
 
     // Uncomment this if you want annoying notifications in your debug builds
     //debugImplementation(libs.leakcanary)
