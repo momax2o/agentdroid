@@ -67,13 +67,16 @@
     <string name="ai_step_event_time">%1$s – %2$s</string>
     <string name="ai_note_whatsapp">Opens WhatsApp for you to finish.</string>
     <string name="ai_note_sms">Opens Messages for you to finish.</string>
-    <string name="ai_note_call">Starts the call.</string>
+    <!-- A call only opens the dialer; the owner presses call. -->
+    <string name="ai_note_call">Opens the dialer with the number. You press call.</string>
     <string name="ai_note_dial">Opens the dialer with the number.</string>
     <string name="ai_note_event">Opens Calendar for you to save.</string>
     <string name="ai_note_silent">Sets it without opening Clock.</string>
 
     <!-- Outcomes -->
+    <!-- Alarm and timer only start an intent: use ai_outcome_sent_to_clock for them, never "Done". -->
     <string name="ai_outcome_done">Done</string>
+    <string name="ai_outcome_sent_to_clock">Sent to Clock</string>
     <string name="ai_outcome_opened">Opened</string>
     <string name="ai_outcome_open">Open</string>
     <string name="ai_outcome_skipped">Skipped</string>
@@ -84,7 +87,8 @@
     <string name="ai_unresolved_no_contact">No contact called “%1$s”.</string>
     <string name="ai_unresolved_several">Several contacts match “%1$s”: %2$s. Say the full name.</string>
     <string name="ai_unresolved_no_number">%1$s has no phone number.</string>
-    <string name="ai_unresolved_no_country">Can\'t tell the country code of %1$s\'s number for WhatsApp.</string>
+    <string name="ai_unresolved_several_numbers">%1$s has several numbers: %2$s. Say which one.</string>
+    <string name="ai_unresolved_no_country">%1$s\'s number needs a country code to use WhatsApp.</string>
     <string name="ai_unresolved_no_whatsapp">WhatsApp isn\'t installed.</string>
     <string name="ai_unresolved_no_app">No app called “%1$s”.</string>
     <string name="ai_unresolved_several_apps">Several apps match “%1$s”: %2$s.</string>
