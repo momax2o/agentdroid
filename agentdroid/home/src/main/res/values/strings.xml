@@ -173,6 +173,10 @@
     <string name="artifacts_open_browser">Open in browser</string>
     <string name="artifacts_unpin">Unpin</string>
     <string name="artifacts_tab_a11y">%1$s, tab %2$d of %3$d</string>
+    <string name="artifacts_unpin_a11y">Unpin %1$s</string>
+    <string name="artifacts_failed_unpin">Couldn\'t unpin %1$s. Try again.</string>
+    <string name="artifacts_open_unavailable">Nothing to open: this artifact has no web link.</string>
+    <string name="artifacts_no_browser">No browser app found to open this link.</string>
 
     <!-- Drawer -->
     <string name="drawer_for_now">For now</string>
