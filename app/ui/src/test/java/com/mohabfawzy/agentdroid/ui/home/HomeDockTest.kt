@@ -12,7 +12,9 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
@@ -187,14 +189,23 @@ class HomeDockTest {
             onOrbHoldEnd = {},
         )
         setDock(DockLayout.arrange(4, aiEnabled = true), actions)
-        val custom = rule.onNodeWithTag(HomeDockTag).fetchSemanticsNode()
-            .config[SemanticsActions.CustomActions]
-        assertEquals(
-            listOf("Apps and search", "Notifications", "Lock screen", "Edit home"),
-            custom.map { it.label },
-        )
+        val labels = listOf("Apps and search", "Notifications", "Lock screen", "Edit home")
+
+        // TalkBack lands on the orb: a labelled, clickable node that merges its
+        // dot pattern, so its custom actions are reachable.
+        val orb = rule.onAllNodesWithContentDescription("Search")[0]
+            .assert(hasClickAction())
+            .fetchSemanticsNode()
+        assertTrue("the orb merges its content", orb.config.isMergingSemanticsOfDescendants)
+        val custom = orb.config[SemanticsActions.CustomActions]
+        assertEquals(labels, custom.map { it.label })
         rule.runOnIdle { custom.forEach { assertTrue(it.action()) } }
         assertEquals(listOf("drawer", "notifications", "lock", "edit"), calls)
+
+        // The dock container is labelled "Dock" and carries the same actions.
+        val dock = rule.onNodeWithTag(HomeDockTag).fetchSemanticsNode()
+        assertEquals(listOf("Dock"), dock.config[SemanticsProperties.ContentDescription])
+        assertEquals(labels, dock.config[SemanticsActions.CustomActions].map { it.label })
     }
 
     @Test

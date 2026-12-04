@@ -74,25 +74,25 @@ internal class HomeComponent : ScaffoldComponent(), KoinComponent {
     override val hasIme: Boolean = true
     override val handlesTapGestures: Boolean = true
 
-    private val todayScroll = ScrollState(0)
+    internal val todayScroll = ScrollState(0)
     private val agentsListState = LazyListState()
 
-    private var settledKind: PageKind? by mutableStateOf(null)
+    internal var settledKind: PageKind? by mutableStateOf(null)
     private var dockPointerDown by mutableStateOf(false)
     private var resumed by mutableStateOf(false)
 
     override val isAtTop: State<Boolean?> = derivedStateOf {
         when (settledKind) {
-            PageKind.Today -> !todayScroll.canScrollBackward
-            PageKind.Agents -> !agentsListState.canScrollBackward
+            PageKind.Today -> todayScroll.isAtTop()
+            PageKind.Agents -> agentsListState.isAtTop()
             else -> true
         }
     }
 
     override val isAtBottom: State<Boolean?> = derivedStateOf {
         dockPointerDown || when (settledKind) {
-            PageKind.Today -> !todayScroll.canScrollForward
-            PageKind.Agents -> !agentsListState.canScrollForward
+            PageKind.Today -> todayScroll.isAtBottom()
+            PageKind.Agents -> agentsListState.isAtBottom()
             else -> true
         }
     }
@@ -169,9 +169,12 @@ internal class HomeComponent : ScaffoldComponent(), KoinComponent {
                 unlock = { currentState.unlock() },
             )
         }
-        val actions = remember(controller) {
-            HomeActionsImpl(scope, state, searchVM, controller) { currentUi.pages }
-        }
+        val actions = rememberHomeActions(
+            state = state,
+            controller = controller,
+            pages = { currentUi.pages },
+            search = { searchVM.search(it) },
+        )
         SideEffect {
             pager = controller
             homeIndex = ui.homeIndex
@@ -297,3 +300,20 @@ internal class HomeComponent : ScaffoldComponent(), KoinComponent {
         }
     }
 }
+
+/**
+ * Scroll edges of a Home page. A page that cannot scroll counts as at both
+ * edges: an unattached [ScrollState] reports [Int.MAX_VALUE] as its maxValue,
+ * an attached one with nothing to scroll reports 0.
+ */
+private val ScrollState.canScroll: Boolean
+    get() = maxValue != Int.MAX_VALUE && maxValue != 0
+
+internal fun ScrollState.isAtTop(): Boolean = !canScroll || value <= 0
+
+internal fun ScrollState.isAtBottom(): Boolean = !canScroll || value >= maxValue
+
+/** An unattached or short list can scroll neither way, so it is at both edges. */
+internal fun LazyListState.isAtTop(): Boolean = !canScrollBackward
+
+internal fun LazyListState.isAtBottom(): Boolean = !canScrollForward

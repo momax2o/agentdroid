@@ -10,6 +10,7 @@
     <string name="home_page_artifacts">Artifacts</string>
 
     <!-- Shell -->
+    <string name="home_dock">Dock</string>
     <string name="home_open_drawer">Apps and search</string>
     <string name="home_action_notifications">Notifications</string>
     <string name="home_action_lock">Lock screen</string>

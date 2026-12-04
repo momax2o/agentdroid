@@ -50,7 +50,7 @@ import de.mm20.launcher2.ui.launcher.search.common.grid.GridItem
 import de.mm20.launcher2.ui.locals.LocalGridSettings
 import com.mohabfawzy.agentdroid.home.R as HomeR
 
-/** Test tag of the dock (the node that carries R6's custom actions). */
+/** Test tag of the dock container (labelled "Dock", with R6's custom actions). */
 internal const val HomeDockTag = "home_dock"
 
 private val MaxDockIcon = 56.dp
@@ -72,9 +72,10 @@ internal val NoDockActions = HomeDockActions({}, {}, {}, {}, {}, {}, {})
 
 /**
  * The dock: [DockBar]'s Glass frame with the orb in its cell and [slot] in the
- * others. It carries R6's custom accessibility actions (Apps and search,
- * Notifications, Lock screen, Edit home), so each Home gesture has a TalkBack
- * alternative.
+ * others. R6's custom accessibility actions (Apps and search, Notifications,
+ * Lock screen, Edit home) sit on the orb, the node TalkBack focuses, so each
+ * Home gesture has a TalkBack alternative; the container, labelled "Dock",
+ * carries them too.
  *
  * [onPointerDownChange] reports a finger on the dock (watched in the Initial
  * pass, nothing consumed): Home then counts as scrolled to the bottom, so a
@@ -92,6 +93,7 @@ internal fun HomeDock(
     onPointerDownChange: (Boolean) -> Unit = {},
     slot: @Composable (position: Int) -> Unit,
 ) {
+    val dockLabel = stringResource(HomeR.string.home_dock)
     val drawer = stringResource(HomeR.string.home_open_drawer)
     val notifications = stringResource(HomeR.string.home_action_notifications)
     val lock = stringResource(HomeR.string.home_action_lock)
@@ -117,11 +119,15 @@ internal fun HomeDock(
                 needsYou = needsYou,
                 breathKey = breathKey,
                 actions = actions,
+                customActions = customActions,
             )
         },
         modifier = modifier
             .testTag(HomeDockTag)
-            .semantics { this.customActions = customActions }
+            .semantics {
+                contentDescription = dockLabel
+                this.customActions = customActions
+            }
             .pointerInput(Unit) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -149,12 +155,14 @@ private fun DockOrb(
     needsYou: Boolean,
     breathKey: Int,
     actions: HomeDockActions,
+    customActions: List<CustomAccessibilityAction>,
 ) {
     val current by rememberUpdatedState(actions)
     BoxWithConstraints(
         modifier = Modifier
             .semantics(mergeDescendants = true) {
                 role = Role.Button
+                this.customActions = customActions
                 onClick { current.onOrbTap(); true }
                 onLongClick {
                     current.onOrbHoldStart()
