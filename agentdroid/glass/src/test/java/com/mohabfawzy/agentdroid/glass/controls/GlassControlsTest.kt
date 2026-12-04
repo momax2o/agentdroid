@@ -31,6 +31,12 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.background
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import com.mohabfawzy.agentdroid.glass.icons.GlassIcons
@@ -274,33 +280,137 @@ class GlassControlsTest {
         rule.runOnUiThread { goTo.action() }
         assertEquals(listOf(3), selected)
         node.performTouchInput { click(centerRight) }
-        assertEquals(listOf(3, 3), selected)
+        assertEquals(listOf(3, 2), selected) // right of the current dot: next page
+    }
+
+    // Taps on the dots row. Geometry in dp for 4 pages: 6dp dots, 8dp gaps, 20dp active.
+    private fun tapDots(
+        count: Int,
+        current: Int,
+        rtl: Boolean,
+        side: Int, // -1 = visually left of the current dot, +1 = right
+        reduceMotion: Boolean = true,
+    ): List<Int> {
+        val selected = mutableListOf<Int>()
+        rule.setContent {
+            CompositionLocalProvider(
+                LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
+            ) {
+                GlassTheme(reduceMotion = reduceMotion, arabic = false) {
+                    PageDots(count, current, List(count) { "P$it" }, { selected += it }, Modifier.testTag("dots"))
+                }
+            }
+        }
+        rule.onNodeWithTag("dots").performTouchInput {
+            val dot = 6.dp.toPx()
+            val gap = 8.dp.toPx()
+            val total = count * dot + 14.dp.toPx() + (count - 1) * gap
+            val start = (width - total) / 2f
+            val logical = start + current * (dot + gap) + 10.dp.toPx()
+            val centre = if (rtl) width - logical else logical
+            click(Offset(centre + side * 12.dp.toPx(), height / 2f))
+        }
+        return selected
     }
 
     @Test
-    fun pageDotsTapZonesAreAtLeast48dpWide() {
+    fun tapLeftOfCurrentDotGoesBackOne() {
+        assertEquals(listOf(1), tapDots(4, 2, rtl = false, side = -1))
+    }
+
+    @Test
+    fun tapRightOfCurrentDotGoesForwardOne() {
+        assertEquals(listOf(3), tapDots(5, 2, rtl = false, side = +1))
+    }
+
+    @Test
+    fun tapLeftOnFirstPageDoesNothing() {
+        assertEquals(emptyList<Int>(), tapDots(4, 0, rtl = false, side = -1))
+        rule.waitForIdle()
+    }
+
+    @Test
+    fun tapRightOnLastPageDoesNothing() {
+        assertEquals(emptyList<Int>(), tapDots(4, 3, rtl = false, side = +1))
+    }
+
+    @Test
+    fun tapRightOnFirstPageAndLeftOnLastPageStillStep() {
+        assertEquals(listOf(1), tapDots(4, 0, rtl = false, side = +1))
+    }
+
+    @Test
+    fun tapLeftOnLastPageStepsBack() {
+        assertEquals(listOf(2), tapDots(4, 3, rtl = false, side = -1))
+    }
+
+    @Test
+    fun rtlMirrorsTheTapMeaning() {
+        // Visual left is the "next" side in RTL.
+        assertEquals(listOf(3), tapDots(5, 2, rtl = true, side = -1))
+    }
+
+    @Test
+    fun rtlVisualRightGoesBack() {
+        assertEquals(listOf(1), tapDots(5, 2, rtl = true, side = +1))
+    }
+
+    @Test
+    fun rtlClampsAtTheEnds() {
+        // Page 0 sits on the visual right in RTL, so a visual-right tap is "back" and does nothing.
+        assertEquals(emptyList<Int>(), tapDots(4, 0, rtl = true, side = +1))
+    }
+
+    @Test
+    fun pageDotsRowIsFullWidthAnd48dpTall() {
         rule.setContent {
             GlassTheme(reduceMotion = false, arabic = false) {
-                PageDots(4, 0, listOf("A", "B", "C", "D"), {}, Modifier.testTag("dots"))
+                Box(Modifier.width(300.dp)) {
+                    PageDots(4, 0, listOf("A", "B", "C", "D"), {}, Modifier.testTag("dots"))
+                }
             }
         }
-        val width = rule.onNodeWithTag("dots").getBoundsInRoot().width
-        assertTrue("each of 4 zones needs 48dp, row was $width", width >= 192.dp)
+        val b = rule.onNodeWithTag("dots").getBoundsInRoot()
+        assertEquals(300f, b.width.value, 0.5f)
+        assertEquals(48f, b.height.value, 0.5f)
     }
 
     @Test
-    fun pageDotsChangePageWithoutResizing() {
+    fun pageDotsAnimateInTheDrawPhaseWithoutChangingSize() {
         var page by mutableStateOf(0)
+        rule.mainClock.autoAdvance = false
         rule.setContent {
-            GlassTheme(reduceMotion = true, arabic = false) {
-                PageDots(3, page, listOf("A", "B", "C"), {}, Modifier.testTag("dots"))
+            GlassTheme(reduceMotion = false, arabic = false) {
+                Box(Modifier.testTag("host").background(Color.Black)) {
+                    PageDots(3, page, listOf("A", "B", "C"), {}, Modifier.testTag("dots"))
+                }
             }
         }
-        val before = rule.onNodeWithTag("dots").getBoundsInRoot()
+        rule.mainClock.advanceTimeBy(500)
+        val host = rule.onNodeWithTag("host")
+        val sizeBefore = host.getBoundsInRoot()
+        val dotsBefore = rule.onNodeWithTag("dots").getBoundsInRoot()
+        val startImage = host.captureToImage().toPixelMap()
+
         rule.runOnUiThread { page = 2 }
-        rule.waitForIdle()
-        assertEquals(before, rule.onNodeWithTag("dots").getBoundsInRoot())
+        rule.mainClock.advanceTimeByFrame()
+        var changedMidway = false
+        repeat(6) {
+            rule.mainClock.advanceTimeBy(16)
+            assertEquals(sizeBefore, host.getBoundsInRoot())
+            assertEquals(dotsBefore, rule.onNodeWithTag("dots").getBoundsInRoot())
+            val now = host.captureToImage().toPixelMap()
+            if (!samePixels(now, startImage)) changedMidway = true
+        }
+        assertTrue("the dots should be mid-animation, not snapped", changedMidway)
+        rule.mainClock.advanceTimeBy(2000)
+        assertEquals(sizeBefore, host.getBoundsInRoot())
         rule.onNodeWithContentDescription("Page 3 of 3: C").assertExists()
+    }
+
+    private fun samePixels(a: androidx.compose.ui.graphics.PixelMap, b: androidx.compose.ui.graphics.PixelMap): Boolean {
+        for (y in 0 until a.height) for (x in 0 until a.width) if (a[x, y] != b[x, y]) return false
+        return true
     }
 
     private fun textLayout(text: String): TextLayoutResult {
