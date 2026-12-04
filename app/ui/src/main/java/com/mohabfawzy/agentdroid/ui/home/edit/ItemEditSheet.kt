@@ -99,3 +99,20 @@ suspend fun moveEntryToPage(
     }
     return moved
 }
+
+/**
+ * [ItemEditSheet] for the app titled [title], shown only while Home is in [editMode]: when edit
+ * mode ends, however it ends, the sheet goes with it and [onDismiss] forgets the item.
+ */
+@Composable
+fun ItemEditSheetHost(
+    editMode: Boolean,
+    title: String?,
+    targets: List<MoveTarget>,
+    onMove: (appsIndex: Int) -> Unit,
+    onRemove: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    androidx.compose.runtime.LaunchedEffect(editMode) { if (!editMode) onDismiss() }
+    if (editMode && title != null) ItemEditSheet(title, targets, onMove, onRemove, onDismiss)
+}

@@ -73,24 +73,4 @@ class EditOpsTest {
         assertNull(full.moveToPage("a", page = 1, size = size))
         assertNull(HomeLayout().moveToPage("nope", page = 1, size = size))
     }
-
-    // --- withEmptyFolderAt ("A folder" in the Replace sheet) ---
-
-    @Test
-    fun withEmptyFolderAtPutsANamedEmptyFolderInTheSlot() {
-        val layout = HomeLayout().withEmptyFolderAt(position = 2, folderId = "f1", label = "Folder")
-        assertEquals(listOf(DockEntry(2, HomeItem.Folder("f1"))), layout.dock)
-        assertEquals(listOf(FolderEntry("f1", "Folder", emptyList())), layout.folders)
-    }
-
-    @Test
-    fun withEmptyFolderAtDropsTheFolderItReplaced() {
-        val before = HomeLayout(
-            dock = listOf(DockEntry(2, HomeItem.Folder("old"))),
-            folders = listOf(FolderEntry("old", "Old", listOf("app://a:a", "app://b:b"))),
-        )
-        val layout = before.withEmptyFolderAt(position = 2, folderId = "f1", label = "Folder")
-        assertTrue(layout.folders.none { it.id == "old" })
-        assertEquals(HomeItem.Folder("f1"), layout.dock.single().item)
-    }
 }

@@ -35,7 +35,6 @@ import com.mohabfawzy.agentdroid.home.R as HomeR
 
 /** Test tags of the Replace sheet. */
 const val ReplaceSearchTag = "replace_search"
-const val ReplaceFolderTag = "replace_folder"
 const val ReplaceLeaveEmptyTag = "replace_leave_empty"
 const val ReplaceCandidateTagPrefix = "replace_app_"
 
@@ -59,7 +58,6 @@ fun ReplaceSheet(
     apps: List<ReplaceCandidate>,
     mostUsed: List<ReplaceCandidate>,
     onPick: (key: String) -> Unit,
-    onFolder: () -> Unit,
     onLeaveEmpty: () -> Unit,
     onDismiss: () -> Unit,
     icon: @Composable (key: String) -> Unit,
@@ -75,7 +73,6 @@ fun ReplaceSheet(
             apps = apps,
             mostUsed = mostUsed,
             onPick = onPick,
-            onFolder = onFolder,
             onLeaveEmpty = onLeaveEmpty,
             icon = icon,
         )
@@ -92,7 +89,6 @@ internal fun ReplaceSheetContent(
     apps: List<ReplaceCandidate>,
     mostUsed: List<ReplaceCandidate>,
     onPick: (key: String) -> Unit,
-    onFolder: () -> Unit,
     onLeaveEmpty: () -> Unit,
     icon: @Composable (key: String) -> Unit,
 ) {
@@ -145,16 +141,6 @@ internal fun ReplaceSheetContent(
                             repeat((4 - mostUsed.size).coerceAtLeast(0)) { Box(Modifier.weight(1f)) }
                         }
                     }
-                }
-                item {
-                    SectionLabel(stringResource(HomeR.string.home_replace_or))
-                    GlassButton(
-                        text = stringResource(HomeR.string.home_replace_folder),
-                        onClick = onFolder,
-                        style = GlassButtonStyle.Secondary,
-                        icon = GlassIcons.Folder,
-                        modifier = Modifier.fillMaxWidth().testTag(ReplaceFolderTag),
-                    )
                 }
             }
         }

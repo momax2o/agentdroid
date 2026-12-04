@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -63,7 +66,7 @@ import com.mohabfawzy.agentdroid.ui.home.edit.PagesSheet
 import com.mohabfawzy.agentdroid.ui.home.edit.PagesSheetContent
 import com.mohabfawzy.agentdroid.ui.home.edit.HomeSettingsSheet
 import com.mohabfawzy.agentdroid.ui.home.edit.ReplaceCandidate
-import com.mohabfawzy.agentdroid.ui.home.edit.ReplaceFolderTag
+import com.mohabfawzy.agentdroid.ui.home.edit.ItemEditSheetHost
 import com.mohabfawzy.agentdroid.ui.home.edit.ReplaceLeaveEmptyTag
 import com.mohabfawzy.agentdroid.ui.home.edit.ReplaceSheetContent
 import com.mohabfawzy.agentdroid.ui.home.edit.SettingsAiTag
@@ -341,7 +344,6 @@ class EditModeTest {
                                 apps = apps,
                                 mostUsed = apps.take(4),
                                 onPick = {},
-                                onFolder = {},
                                 onLeaveEmpty = {},
                                 icon = { Box(Modifier.size(40.dp)) },
                             )
@@ -354,9 +356,9 @@ class EditModeTest {
 
     private fun assertLeaveEmptyIsSeparated() {
         val leave = rule.onNodeWithTag(ReplaceLeaveEmptyTag).getUnclippedBoundsInRoot()
-        val folder = rule.onNodeWithTag(ReplaceFolderTag).getUnclippedBoundsInRoot()
+        val folder = rule.onNodeWithTag("replace_app_" + apps[3].key).getUnclippedBoundsInRoot()
         val gap: Dp = leave.top - folder.bottom
-        assertTrue("Leave this slot empty is ${gap.value}dp below A folder, 16dp needed", gap >= 16.dp)
+        assertTrue("Leave this slot empty is ${gap.value}dp below the last app choice, 16dp needed", gap >= 16.dp)
         assertTrue("it is the last thing on the sheet", leave.top > folder.bottom)
         assertTrue("and at least 48dp tall", leave.bottom - leave.top >= 48.dp)
         // Every app choice is above it, at least 16dp clear.
@@ -545,5 +547,35 @@ class EditModeTest {
         assertTrue(startWallpaperPicker { sent = it })
         assertEquals(android.content.Intent.ACTION_SET_WALLPAPER, sent?.action)
         assertFalse(startWallpaperPicker { throw android.content.ActivityNotFoundException() })
+    }
+
+    @Test
+    fun replaceSheetOffersNoFolderRow() {
+        showReplace()
+        rule.onAllNodesWithText("A folder").assertCountEquals(0)
+        rule.onAllNodesWithText("Or put here").assertCountEquals(0)
+    }
+
+    @Test
+    fun itemSheetClosesWhenEditModeEnds() {
+        var editing by mutableStateOf(true)
+        var forgotten = 0
+        rule.setContent {
+            GlassTheme(reduceMotion = true) {
+                ItemEditSheetHost(
+                    editMode = editing,
+                    title = "Clock",
+                    targets = listOf(MoveTarget(1, "Your apps 2")),
+                    onMove = {},
+                    onRemove = {},
+                    onDismiss = { forgotten++ },
+                )
+            }
+        }
+        rule.onNodeWithTag(ItemRemoveTag).assertIsDisplayed()
+        rule.runOnIdle { editing = false }
+        rule.waitForIdle()
+        rule.onAllNodesWithTag(ItemRemoveTag).assertCountEquals(0)
+        assertTrue("the item is forgotten", forgotten >= 1)
     }
 }

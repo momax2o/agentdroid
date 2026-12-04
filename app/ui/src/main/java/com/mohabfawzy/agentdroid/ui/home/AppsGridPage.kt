@@ -14,7 +14,7 @@ import android.widget.Toast
 import com.mohabfawzy.agentdroid.data.GridEntry
 import com.mohabfawzy.agentdroid.data.PageKind
 import com.mohabfawzy.agentdroid.ui.home.edit.ItemEditActions
-import com.mohabfawzy.agentdroid.ui.home.edit.ItemEditSheet
+import com.mohabfawzy.agentdroid.ui.home.edit.ItemEditSheetHost
 import com.mohabfawzy.agentdroid.ui.home.edit.MoveTarget
 import com.mohabfawzy.agentdroid.ui.home.edit.moveEntryToPage
 import kotlinx.coroutines.launch
@@ -134,16 +134,16 @@ fun AppsGridPage(appsIndex: Int, resolved: ResolvedHome<Application>, editMode: 
 
     val editing = editingId?.let { id -> resolved.grid.firstOrNull { it.entry.id == id } }
     val editingApp = (editing?.item as? ResolvedItem.App)?.app
-    if (editing != null && editingApp != null) {
-        val label = editingApp.labelOverride ?: editingApp.label
-        ItemEditSheet(
-            title = label,
-            targets = targets,
-            onMove = { to -> move(editing.entry.id, to) },
-            onRemove = { remove(editing.entry, label) },
-            onDismiss = { editingId = null },
-        )
-    } else if (editingId != null) {
+    val label = editingApp?.let { it.labelOverride ?: it.label }
+    ItemEditSheetHost(
+        editMode = editMode,
+        title = label.takeIf { editing != null },
+        targets = targets,
+        onMove = { to -> editing?.let { move(it.entry.id, to) } },
+        onRemove = { editing?.let { remove(it.entry, label.orEmpty()) } },
+        onDismiss = { editingId = null },
+    )
+    if (editing == null && editingId != null) {
         // The entry is gone (removed, or its app was uninstalled): forget it.
         LaunchedEffect(editingId) { editingId = null }
     }

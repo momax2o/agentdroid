@@ -10,11 +10,9 @@ import androidx.compose.ui.platform.LocalContext
 import com.mohabfawzy.agentdroid.data.HomeItem
 import com.mohabfawzy.agentdroid.home.layout.ResolvedItem
 import com.mohabfawzy.agentdroid.home.layout.setDock
-import com.mohabfawzy.agentdroid.home.layout.withEmptyFolderAt
 import com.mohabfawzy.agentdroid.ui.home.edit.ReplaceCandidate
 import com.mohabfawzy.agentdroid.ui.home.edit.ReplaceSheet
 import de.mm20.launcher2.search.Application
-import java.util.UUID
 import kotlinx.coroutines.launch
 import com.mohabfawzy.agentdroid.home.R as HomeR
 
@@ -48,7 +46,6 @@ internal fun HomeReplaceSheet(position: Int, ui: HomeUiState, onDismiss: () -> U
         is ResolvedItem.Folder -> current.folder.label
         else -> null
     }
-    val folderLabel = remember { context.getString(HomeR.string.home_folder_default) }
 
     ReplaceSheet(
         slot = position,
@@ -58,10 +55,6 @@ internal fun HomeReplaceSheet(position: Int, ui: HomeUiState, onDismiss: () -> U
         mostUsed = mostUsed,
         onPick = { key ->
             vm.updateLayout { it.setDock(position, HomeItem.App(key)) }
-            onDismiss()
-        },
-        onFolder = {
-            vm.updateLayout { it.withEmptyFolderAt(position, UUID.randomUUID().toString(), folderLabel) }
             onDismiss()
         },
         onLeaveEmpty = {
