@@ -34,12 +34,14 @@ import de.mm20.launcher2.search.data.Calculator
 import de.mm20.launcher2.search.data.UnitConverter
 import de.mm20.launcher2.search.isUnspecified
 import de.mm20.launcher2.searchable.SavableSearchableRepository
+import de.mm20.launcher2.searchable.PinnedLevel
 import de.mm20.launcher2.searchable.VisibilityLevel
 import de.mm20.launcher2.searchactions.actions.SearchAction
 import de.mm20.launcher2.services.favorites.FavoritesService
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -49,6 +51,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
+
+/** How many apps the drawer's For now row shows. */
+const val ForNowLimit = 4
 
 class SearchVM : ViewModel(), KoinComponent {
 
@@ -105,6 +110,18 @@ class SearchVM : ViewModel(), KoinComponent {
 
     val hiddenResultsButton = searchUiSettings.hiddenItemsButton
     val hiddenResults = mutableStateListOf<SavableSearchable>()
+
+    /**
+     * Agentdroid: the drawer's "FOR NOW" row (F31, F33). The apps used most, up to 4: the
+     * frequently-used level only, so pinned and sorted favorites stay out. The spec says
+     * "recent"; frequent is what `FavoritesService` offers without a new permission.
+     */
+    val forNow: StateFlow<List<SavableSearchable>> = favoritesService.getFavorites(
+        includeTypes = listOf("app"),
+        minPinnedLevel = PinnedLevel.FrequentlyUsed,
+        maxPinnedLevel = PinnedLevel.FrequentlyUsed,
+        limit = ForNowLimit,
+    ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val favoritesEnabled = searchUiSettings.favorites
     val hideFavorites = mutableStateOf(false)

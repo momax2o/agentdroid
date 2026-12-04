@@ -2,6 +2,7 @@ package de.mm20.launcher2.ui.launcher.search.apps
 
 import android.app.PendingIntent
 import android.content.Intent
+import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SharedTransitionLayout
@@ -69,6 +70,11 @@ import de.mm20.launcher2.ui.launcher.search.common.SearchableItemVM
 import de.mm20.launcher2.ui.launcher.search.listItemViewModel
 import de.mm20.launcher2.ui.launcher.sheets.LocalBottomSheetManager
 import de.mm20.launcher2.ui.locals.LocalFavoritesEnabled
+import com.mohabfawzy.agentdroid.home.R as HomeR
+import com.mohabfawzy.agentdroid.ui.drawer.AppHomeMenuEntry
+import com.mohabfawzy.agentdroid.ui.drawer.LocalAddToHome
+import com.mohabfawzy.agentdroid.ui.drawer.LocalKeysOnHome
+import com.mohabfawzy.agentdroid.ui.drawer.appHomeMenuEntry
 import de.mm20.launcher2.ui.locals.LocalGridSettings
 import de.mm20.launcher2.ui.locals.LocalShowAppDetails
 import kotlinx.coroutines.launch
@@ -381,25 +387,58 @@ fun AppItem(
 
                     val toolbarActions = mutableListOf<ToolbarAction>()
 
-                    if (LocalFavoritesEnabled.current) {
-                        val isPinned by viewModel.isPinned.collectAsState(false)
-                        val favAction = if (isPinned) {
-                            DefaultToolbarAction(
-                                label = stringResource(R.string.menu_favorites_unpin),
-                                icon = R.drawable.star_24px_filled,
-                                action = {
-                                    viewModel.unpin()
-                                }
-                            )
-                        } else {
-                            DefaultToolbarAction(
-                                label = stringResource(R.string.menu_favorites_pin),
-                                icon = R.drawable.star_24px,
-                                action = {
-                                    viewModel.pin()
-                                })
+                    // Agentdroid (R26): in the drawer, "Add to Home" takes the favorites star's place.
+                    val addToHome = LocalAddToHome.current
+                    val onHome = app.key in LocalKeysOnHome.current
+                    when (appHomeMenuEntry(addToHome != null, LocalFavoritesEnabled.current, onHome)) {
+                        AppHomeMenuEntry.FavoritesStar -> {
+                            val isPinned by viewModel.isPinned.collectAsState(false)
+                            val favAction = if (isPinned) {
+                                DefaultToolbarAction(
+                                    label = stringResource(R.string.menu_favorites_unpin),
+                                    icon = R.drawable.star_24px_filled,
+                                    action = {
+                                        viewModel.unpin()
+                                    }
+                                )
+                            } else {
+                                DefaultToolbarAction(
+                                    label = stringResource(R.string.menu_favorites_pin),
+                                    icon = R.drawable.star_24px,
+                                    action = {
+                                        viewModel.pin()
+                                    })
+                            }
+                            toolbarActions.add(favAction)
                         }
-                        toolbarActions.add(favAction)
+
+                        AppHomeMenuEntry.AddToHome -> {
+                            val fullMessage = stringResource(HomeR.string.home_home_full)
+                            toolbarActions.add(
+                                DefaultToolbarAction(
+                                    label = stringResource(HomeR.string.home_add_to_home),
+                                    icon = R.drawable.add_24px,
+                                    action = {
+                                        if (addToHome?.add(app.key) == false) {
+                                            Toast.makeText(context, fullMessage, Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                )
+                            )
+                        }
+
+                        AppHomeMenuEntry.OnHome -> {
+                            // Informational: nothing to do, the app is already there.
+                            toolbarActions.add(
+                                DefaultToolbarAction(
+                                    label = stringResource(HomeR.string.home_on_home),
+                                    icon = R.drawable.check_24px,
+                                    action = {}
+                                )
+                            )
+                        }
+
+                        AppHomeMenuEntry.None -> {}
                     }
 
                     if (!app.isPrivate) {

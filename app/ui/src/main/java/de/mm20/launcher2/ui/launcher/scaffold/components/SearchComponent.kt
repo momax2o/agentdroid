@@ -21,6 +21,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.mohabfawzy.agentdroid.ui.drawer.ProvideAddToHome
 import de.mm20.launcher2.ui.launcher.scaffold.LauncherScaffoldState
 import de.mm20.launcher2.ui.launcher.search.SearchColumn
 import de.mm20.launcher2.ui.launcher.search.SearchVM
@@ -28,7 +29,7 @@ import de.mm20.launcher2.ui.launcher.search.SearchVM
 internal class SearchComponent(
     private val reverse: Boolean = false,
     private val openKeyboard: Boolean = true,
-    /** Agentdroid: the search page is the app drawer (Plan 3 Task 9 gives it behaviour). */
+    /** Agentdroid: the search page is the app drawer (R25): For now, A-Z sections, a scrubber. */
     private val drawerLayout: Boolean = false,
 ) : ScaffoldComponent() {
 
@@ -94,20 +95,24 @@ internal class SearchComponent(
             contentAlignment = Alignment.Center
         ) {
 
-            SearchColumn(
-                modifier = Modifier
-                    .nestedScroll(scrollConnection)
-                    .widthIn(max = 916.dp)
-                    .fillMaxHeight(),
-                paddingValues = insets,
-                state = lazyListState,
-                reverse = reverse,
-                userScrollEnabled = !state.isDragged,
-                onHideKeyboard = {
-                    state.isSearchBarFocused = false
-                },
-                drawerLayout = drawerLayout,
-            )
+            val column: @Composable () -> Unit = {
+                SearchColumn(
+                    modifier = Modifier
+                        .nestedScroll(scrollConnection)
+                        .widthIn(max = 916.dp)
+                        .fillMaxHeight(),
+                    paddingValues = insets,
+                    state = lazyListState,
+                    reverse = reverse,
+                    userScrollEnabled = !state.isDragged,
+                    onHideKeyboard = {
+                        state.isSearchBarFocused = false
+                    },
+                    drawerLayout = drawerLayout,
+                )
+            }
+            // Agentdroid (R26): the drawer's app menu offers "Add to Home" instead of the star.
+            if (drawerLayout) ProvideAddToHome(column) else column()
         }
     }
 

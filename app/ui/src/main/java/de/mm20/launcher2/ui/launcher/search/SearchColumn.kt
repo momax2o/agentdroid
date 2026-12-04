@@ -36,6 +36,13 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.mohabfawzy.agentdroid.home.drawer.AlphabetIndex
+import com.mohabfawzy.agentdroid.ui.drawer.DrawerScrubberOverlay
+import com.mohabfawzy.agentdroid.ui.drawer.DrawerSections
+import com.mohabfawzy.agentdroid.ui.drawer.drawerProfileTabs
+import com.mohabfawzy.agentdroid.ui.drawer.drawerSelectedTab
+import com.mohabfawzy.agentdroid.ui.drawer.drawerTabApps
+import com.mohabfawzy.agentdroid.ui.drawer.withTrailingGutter
 import de.mm20.launcher2.profiles.Profile
 import de.mm20.launcher2.search.AppShortcut
 import de.mm20.launcher2.search.Application
@@ -68,8 +75,9 @@ fun SearchColumn(
     reverse: Boolean = false,
     userScrollEnabled: Boolean = true,
     onHideKeyboard: () -> Unit = {},
-    // Agentdroid: true when this column is the app drawer. Plan 3 Task 9 gives it behaviour.
-    @Suppress("UNUSED_PARAMETER") drawerLayout: Boolean = false,
+    // Agentdroid: true when this column is the app drawer (R25): with an empty search it shows
+    // For now, the A-Z sections and a letter scrubber instead of favorites and the app list.
+    drawerLayout: Boolean = false,
 ) {
 
     val columns = LocalGridSettings.current.columnCount
@@ -119,6 +127,23 @@ fun SearchColumn(
 
     val expandedCategory: SearchCategory? by viewModel.expandedCategory
 
+    // Agentdroid drawer (R25). The sections are the personal apps grouped by letter; the Work and
+    // Private tabs (upstream's AppResults) follow them. The tabs are the visible profiles minus
+    // Personal; the stored selection stays an index into the visible profiles, as upstream keeps it.
+    val drawerMode = drawerLayout && isSearchEmpty
+    val forNow by viewModel.forNow.collectAsState()
+    val drawerApps by remember { derivedStateOf { AlphabetIndex.sortedForSections(apps.toList()) { it.labelOverride ?: it.label } } }
+    val forNowFirstItem = if (forNow.isEmpty()) 0 else 1
+    val drawerSections by remember(columns, forNowFirstItem) {
+        derivedStateOf {
+            AlphabetIndex.build(drawerApps.map { it.labelOverride ?: it.label }, columns, forNowFirstItem)
+        }
+    }
+    val drawerVisibleProfiles = remember(profiles, profileStates) {
+        profiles.filter { profileStates[it.type]?.hidden == false }
+    }
+    val drawerTabs = remember(drawerVisibleProfiles) { drawerProfileTabs(drawerVisibleProfiles) }
+
     var selectedAppProfileIndex by remember { mutableIntStateOf(-1) }
     var selectedAppIndex: Int by remember(query) { mutableIntStateOf(-1) }
     var selectedContactIndex: Int by remember(query) { mutableIntStateOf(-1) }
@@ -148,9 +173,10 @@ fun SearchColumn(
         }
     }
 
+    Box(modifier = modifier) {
     AnimatedContent(
         showFilters,
-        modifier = modifier.padding(horizontal = 8.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
     ) {
         if (it) {
             BackHandler {
@@ -181,9 +207,42 @@ fun SearchColumn(
             LazyColumn(
                 state = state,
                 userScrollEnabled = userScrollEnabled,
-                contentPadding = paddingValues,
+                contentPadding = if (drawerMode) paddingValues.withTrailingGutter() else paddingValues,
                 reverseLayout = reverse,
             ) {
+                if (drawerMode) {
+                    DrawerSections(
+                        forNow = forNow,
+                        apps = drawerApps,
+                        sections = drawerSections,
+                        columns = columns,
+                    )
+                    if (drawerTabs.isNotEmpty()) {
+                        val selectedTab = drawerSelectedTab(drawerTabs, drawerVisibleProfiles, selectedAppProfileIndex)
+                        AppResults(
+                            apps = drawerTabApps<List<Application>>(selectedTab, workApps, privateApps)
+                                ?: emptyList(),
+                            highlightedItem = null,
+                            profiles = drawerTabs,
+                            profileStates = profileStates,
+                            selectedProfile = selectedTab,
+                            onProfileSelected = {
+                                selectedAppProfileIndex = drawerVisibleProfiles.indexOf(it)
+                                onHideKeyboard()
+                            },
+                            onProfileLockChange = { p, l ->
+                                viewModel.setProfileLock(p, l)
+                            },
+                            columns = columns,
+                            reverse = false,
+                            showProfileLockControls = hasProfilesPermission,
+                            showList = false,
+                            selectedIndex = selectedAppIndex,
+                            onSelect = { selectedAppIndex = it },
+                            alwaysShowProfileTabs = true,
+                        )
+                    }
+                } else {
                 if (!hideFavs && favoritesEnabled) {
                     SearchFavorites(
                         favorites = favorites,
@@ -243,6 +302,7 @@ fun SearchColumn(
                         selectedIndex = selectedAppIndex,
                         onSelect = { selectedAppIndex = it },
                     )
+                }
                 }
 
                 if (!isSearchEmpty) {
@@ -342,6 +402,16 @@ fun SearchColumn(
             }
         }
 
+    }
+
+    // The scrubber lies over the list, on the trailing edge. A press or drag jumps to a letter.
+    if (drawerMode && !showFilters) {
+        DrawerScrubberOverlay(
+            state = state,
+            sections = drawerSections,
+            contentPadding = paddingValues,
+        )
+    }
     }
 
 

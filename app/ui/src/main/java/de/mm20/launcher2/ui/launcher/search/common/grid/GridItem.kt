@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -72,6 +74,8 @@ import de.mm20.launcher2.ui.launcher.transitions.HandleEnterHomeTransition
 import de.mm20.launcher2.ui.locals.LocalGridSettings
 import de.mm20.launcher2.ui.locals.LocalWindowSize
 import de.mm20.launcher2.ui.overlays.Overlay
+import com.mohabfawzy.agentdroid.ui.drawer.LocalAddToHome
+import com.mohabfawzy.agentdroid.ui.drawer.LocalKeysOnHome
 import de.mm20.launcher2.ui.theme.transparency.transparency
 import kotlin.math.pow
 
@@ -228,7 +232,17 @@ fun ItemPopup(origin: IntRect, searchable: Searchable, onDismissRequest: () -> U
         show.targetState = false
     }
 
+    // Agentdroid (R26): the overlay is composed in the overlay host, outside the drawer's
+    // composition, so the "Add to Home" locals do not reach it by themselves. Hand them over;
+    // the key set stays a State so "On Home" updates while the popup is open.
+    val addToHome = LocalAddToHome.current
+    val keysOnHome = rememberUpdatedState(LocalKeysOnHome.current)
+
     Overlay {
+        CompositionLocalProvider(
+            LocalAddToHome provides addToHome,
+            LocalKeysOnHome provides keysOnHome.value,
+        ) {
         val p = animationProgress.value * 0.01f
         Box(
             modifier = Modifier
@@ -332,6 +346,7 @@ fun ItemPopup(origin: IntRect, searchable: Searchable, onDismissRequest: () -> U
                     }
                 }
             }
+        }
         }
     }
 

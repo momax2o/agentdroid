@@ -50,6 +50,9 @@ fun LazyListScope.AppResults(
     columns: Int,
     reverse: Boolean,
     showList: Boolean,
+    // Agentdroid: the drawer lists Personal apps as A-Z sections, so its tab row holds only the
+    // other profiles. Upstream draws the row for two or more; the drawer wants it for one too.
+    alwaysShowProfileTabs: Boolean = false,
 ) {
 
     val profileIndex by derivedStateOf {
@@ -63,7 +66,7 @@ fun LazyListScope.AppResults(
         profileStates[selectedProfileType]?.locked == true
     }
 
-    val before = if (profiles.size > 1) {
+    val before = if (profiles.size > 1 || alwaysShowProfileTabs && profiles.isNotEmpty()) {
          @Composable {
             Column(
                 verticalArrangement = if (reverse) Arrangement.BottomReversed else Arrangement.Top,
