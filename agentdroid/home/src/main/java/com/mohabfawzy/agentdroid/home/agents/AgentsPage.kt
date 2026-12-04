@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -79,6 +80,7 @@ import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -138,8 +140,22 @@ fun AgentsPage(
         }
     }
 
-    val threadFlow = remember(openId, source) { openId?.let(source::thread) ?: emptyFlow() }
-    val thread by threadFlow.collectAsState(initial = null)
+    // Wrapped, so "not emitted yet" (null) differs from "the source says there is no such thread".
+    val threadFlow = remember(openId, source) {
+        (openId?.let(source::thread) ?: emptyFlow()).map { ThreadLoad(it) }
+    }
+    val load by threadFlow.collectAsState(initial = null)
+    val thread = load?.thread
+    // Approvals answered and handed to the source: hidden until the thread stops carrying them.
+    var answered by remember { mutableStateOf(emptySet<String>()) }
+    // The thread went away while open (agent removed, or a stale saved ID): back to the list.
+    LaunchedEffect(load) {
+        if (load != null && load?.thread == null) openId = null
+    }
+    LaunchedEffect(thread) {
+        val live = thread?.approval?.id
+        if (answered.isNotEmpty() && live !in answered) answered = emptySet()
+    }
     val held by queue.current.collectAsState()
     val threadOpen = openId != null
 
@@ -171,7 +187,7 @@ fun AgentsPage(
             )
         }
         if (threadOpen) {
-            val shown = thread?.hidingApprovalHeldBy(held?.hiddenKeys)
+            val shown = thread?.hidingApprovalHeldBy((held?.hiddenKeys ?: emptySet()) + answered)
             if (shown == null) {
                 BackHandler { openId = null }
             } else {
@@ -186,8 +202,13 @@ fun AgentsPage(
                         val approval = thread?.approval
                         if (approval != null) {
                             hold(if (allow) allowingLabel else denyingLabel, setOf(approval.id)) {
-                                source.answerApproval(shown.agent.id, approval.id, allow)
-                                    .onFailure { notice = failedSend }
+                                // From here the card stays gone until the source stops listing it:
+                                // a second answer must not be possible while this one is in flight.
+                                answered = answered + approval.id
+                                source.answerApproval(shown.agent.id, approval.id, allow).onFailure {
+                                    answered = answered - approval.id
+                                    notice = failedSend
+                                }
                             }
                         }
                     },
@@ -205,10 +226,12 @@ fun AgentsPage(
     }
 }
 
+private class ThreadLoad(val thread: AgentThread?)
+
 /** While an answer to the approval is held, the card is gone; Undo brings it back. */
-private fun AgentThread.hidingApprovalHeldBy(hiddenKeys: Set<String>?): AgentThread {
+private fun AgentThread.hidingApprovalHeldBy(hiddenKeys: Set<String>): AgentThread {
     val id = approval?.id ?: return this
-    return if (hiddenKeys != null && id in hiddenKeys) copy(approval = null) else this
+    return if (id in hiddenKeys) copy(approval = null) else this
 }
 
 /**

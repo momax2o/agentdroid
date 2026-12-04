@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** Test-only [AgentSource]: it records every call, and its answers are settable. No fake data ships. */
-class FakeAgentSource(
+open class FakeAgentSource(
     initial: AgentsState = AgentsState.NotPaired,
     override val canPair: Boolean = false,
 ) : AgentSource {

@@ -17,6 +17,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -37,6 +38,8 @@ import com.mohabfawzy.agentdroid.home.seams.Approval
 import com.mohabfawzy.agentdroid.home.seams.AgentsState
 import com.mohabfawzy.agentdroid.home.seams.ThreadEntry
 import com.mohabfawzy.agentdroid.home.undo.UndoQueue
+import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -332,6 +335,55 @@ class AgentThreadTest {
         openThread(source, queue())
         rule.onAllNodesWithText("Your team · 5").assertCountEquals(0)
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        rule.waitForIdle()
+        rule.onNodeWithText("Your team · 5").assertIsDisplayed()
+        rule.onAllNodesWithText("Worked for 4m · 7 steps").assertCountEquals(0)
+    }
+
+    @Test
+    fun noSecondAnswerWhileTheFirstIsInFlight() {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val source = object : FakeAgentSource(AgentsState.Connected("Desk PC", TestAgents.all)) {
+            override suspend fun answerApproval(agentId: String, approvalId: String, allow: Boolean): Result<Unit> {
+                answers += Triple(agentId, approvalId, allow)
+                gate.await()
+                return Result.success(Unit)
+            }
+        }.also { it.setThread(thread()) }
+        val q = queue()
+        openThread(source, q)
+        rule.onNodeWithTag(ApprovalAllowTag).performClick()
+        rule.waitForIdle()
+        // Expire off the UI thread: the commit suspends on the gate.
+        val job = kotlinx.coroutines.GlobalScope.launch { q.expire(q.current.value!!.id) }
+        rule.waitUntil(2_000) { source.answers.size == 1 }
+        rule.waitForIdle()
+        rule.onAllNodesWithTag(ApprovalAllowTag).assertCountEquals(0)
+        rule.onAllNodesWithTag(ApprovalDenyTag).assertCountEquals(0)
+        gate.complete(Unit)
+        runBlocking { job.join() }
+        assertEquals(1, source.answers.size)
+    }
+
+    @Test
+    fun aFailedAnswerBringsTheCardBackWithAnError() {
+        val source = sourceWithThread().apply { answerResult = Result.failure(IllegalStateException("down")) }
+        val q = queue()
+        openThread(source, q)
+        rule.onNodeWithTag(ApprovalAllowTag).performClick()
+        rule.waitForIdle()
+        rule.runOnIdle { runBlocking { q.expire(q.current.value!!.id) } }
+        rule.waitForIdle()
+        rule.onNodeWithTag(ApprovalAllowTag).assertIsDisplayed()
+        rule.onNodeWithText("Couldn't send. Try again.").assertIsDisplayed()
+    }
+
+    @Test
+    fun aThreadThatResolvesToNullClosesTheOverlay() {
+        val source = sourceWithThread()
+        openThread(source, queue())
+        rule.onAllNodesWithText("Your team · 5").assertCountEquals(0)
+        source.threads.getValue("w").value = null
         rule.waitForIdle()
         rule.onNodeWithText("Your team · 5").assertIsDisplayed()
         rule.onAllNodesWithText("Worked for 4m · 7 steps").assertCountEquals(0)
