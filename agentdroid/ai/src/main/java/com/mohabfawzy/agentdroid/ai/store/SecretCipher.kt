@@ -15,6 +15,12 @@ import javax.crypto.spec.GCMParameterSpec
 interface SecretCipher {
     fun encrypt(plain: ByteArray): ByteArray
     fun decrypt(blob: ByteArray): ByteArray
+
+    /**
+     * Forgets the wrapping key so the next [encrypt] makes a fresh one. Called only when no
+     * ciphertext is kept. Never throws and never logs.
+     */
+    fun discardKey()
 }
 
 /** The Keystore no longer holds the wrapping key, so the stored blob can never be read again. */
@@ -31,7 +37,19 @@ class KeystoreSecretCipher(private val alias: String = "agentdroid_ai_key_wrap")
     override fun encrypt(plain: ByteArray): ByteArray {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, existingKey() ?: createKey())
-        return cipher.iv + cipher.doFinal(plain)
+        val encrypted = cipher.doFinal(plain)
+        val iv = cipher.iv
+        // A wrong-length IV would store a blob that later reads as a bad tag and wipes the key.
+        check(iv != null && iv.size == IV_BYTES)
+        return iv + encrypted
+    }
+
+    override fun discardKey() {
+        try {
+            keyStore().deleteEntry(alias)
+        } catch (_: Exception) {
+            // Nothing to recover: the next save or read reports its own failure.
+        }
     }
 
     override fun decrypt(blob: ByteArray): ByteArray {

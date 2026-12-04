@@ -23,14 +23,33 @@ class ApiKeyStoreTest {
 
     /** XORs with a fixed byte, so the stored bytes differ from the plain text. */
     private class FakeCipher : SecretCipher {
+        var discards = 0
         override fun encrypt(plain: ByteArray) = plain.map { (it.toInt() xor 0x5A).toByte() }.toByteArray()
         override fun decrypt(blob: ByteArray) = blob.map { (it.toInt() xor 0x5A).toByte() }.toByteArray()
+        override fun discardKey() { discards++ }
+    }
+
+    /** Like the Keystore: while its wrapping key is invalid it cannot encrypt or decrypt, until discarded. */
+    private class InvalidatableCipher : SecretCipher {
+        var invalid = false
+        var discards = 0
+        override fun encrypt(plain: ByteArray): ByteArray {
+            if (invalid) throw InvalidKeyException()
+            return FakeCipher().encrypt(plain)
+        }
+        override fun decrypt(blob: ByteArray): ByteArray {
+            if (invalid) throw android.security.keystore.KeyPermanentlyInvalidatedException()
+            return FakeCipher().decrypt(blob)
+        }
+        override fun discardKey() { discards++; invalid = false }
     }
 
     /** Encrypts like [FakeCipher] and throws [failure] on every decrypt. */
     private class ThrowingCipher(private val failure: Exception) : SecretCipher {
+        var discards = 0
         override fun encrypt(plain: ByteArray) = FakeCipher().encrypt(plain)
         override fun decrypt(blob: ByteArray): ByteArray = throw failure
+        override fun discardKey() { discards++ }
     }
 
     private val validKey = "test-key-not-real-0123"
@@ -123,14 +142,67 @@ class ApiKeyStoreTest {
 
     @Test
     fun encryptFailureIsAWriteFailureAndStoresNothing() {
-        val cipher = object : SecretCipher {
+        class FailingCipher : SecretCipher {
+            var discards = 0
             override fun encrypt(plain: ByteArray): ByteArray = throw GeneralSecurityException("secret detail")
             override fun decrypt(blob: ByteArray): ByteArray = blob
+            override fun discardKey() { discards++ }
         }
+        val cipher = FailingCipher()
         val store = storeWith(cipher)
         assertEquals(SaveResult.WriteFailed, store.save(validKey))
         assertTrue(prefs.all.isEmpty())
         assertFalse(store.hasKey.value)
+        assertEquals(0, cipher.discards)
+    }
+
+    @Test
+    fun failedSaveWhileAKeyExistsKeepsItAndDiscardsNothing() {
+        val cipher = InvalidatableCipher()
+        val store = storeWith(cipher)
+        store.save(validKey)
+        cipher.invalid = true
+        assertEquals(SaveResult.WriteFailed, store.save("test-key-not-real-9999"))
+        assertEquals(0, cipher.discards)
+        cipher.invalid = false
+        assertEquals(KeyRead.Found(validKey), store.read())
+    }
+
+    @Test
+    fun removeDiscardsTheWrappingKey() {
+        val cipher = FakeCipher()
+        val store = storeWith(cipher)
+        store.save(validKey)
+        assertTrue(store.remove())
+        assertEquals(1, cipher.discards)
+    }
+
+    @Test
+    fun afterAPermanentClearANewSaveSucceeds() {
+        val cipher = InvalidatableCipher()
+        val store = storeWith(cipher)
+        store.save(validKey)
+        cipher.invalid = true
+        assertEquals(KeyRead.None, store.read())
+        assertEquals(1, cipher.discards)
+        assertEquals(SaveResult.Saved, store.save("test-key-not-real-4567"))
+        assertEquals(KeyRead.Found("test-key-not-real-4567"), store.read())
+    }
+
+    @Test
+    fun removeReportsAFailedWriteAndKeepsTheKey() {
+        val cipher = FakeCipher()
+        val failing = object : SharedPreferences by prefs {
+            override fun edit(): SharedPreferences.Editor = object : SharedPreferences.Editor by prefs.edit() {
+                override fun remove(key: String?) = this
+                override fun commit() = false
+            }
+        }
+        val store = ApiKeyStore(failing, cipher)
+        store.save(validKey)
+        assertFalse(store.remove())
+        assertEquals(0, cipher.discards)
+        assertTrue(store.hasKey.value)
     }
 
     // F6: only these three outcomes clear the key.
@@ -138,19 +210,23 @@ class ApiKeyStoreTest {
     private fun assertPermanentFailureClears(failure: Exception) {
         val saver = storeWith(FakeCipher())
         saver.save(validKey)
-        val store = storeWith(ThrowingCipher(failure))
+        val cipher = ThrowingCipher(failure)
+        val store = storeWith(cipher)
         assertTrue(store.hasKey.value)
         assertEquals(KeyRead.None, store.read())
         assertTrue(prefs.all.isEmpty())
         assertFalse(store.hasKey.value)
+        assertEquals(1, cipher.discards)
     }
 
     private fun assertTransientFailureKeeps(failure: Exception) {
         val saver = storeWith(FakeCipher())
         saver.save(validKey)
         val before = prefs.all.toMap()
-        val store = storeWith(ThrowingCipher(failure))
+        val cipher = ThrowingCipher(failure)
+        val store = storeWith(cipher)
         assertEquals(KeyRead.Locked, store.read())
+        assertEquals(0, cipher.discards)
         assertEquals(before, prefs.all.toMap())
         assertTrue(store.hasKey.value)
         // The ciphertext survives: the same key reads back once the cipher works again.
@@ -182,9 +258,11 @@ class ApiKeyStoreTest {
     @Test
     fun corruptStoredValueClearsAndReportsNoKey() {
         prefs.edit().putString("api_key_v1", "!!not base64!!").commit()
-        val store = storeWith(FakeCipher())
+        val cipher = FakeCipher()
+        val store = storeWith(cipher)
         assertTrue(store.hasKey.value)
         assertEquals(KeyRead.None, store.read())
+        assertEquals(1, cipher.discards)
         assertTrue(prefs.all.isEmpty())
         assertFalse(store.hasKey.value)
     }

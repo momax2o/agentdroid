@@ -28,6 +28,7 @@ import org.junit.Test
 class ChatStoreTest {
     private lateinit var dir: File
     private val jobs = mutableListOf<Job>()
+    private val encoder = Json { encodeDefaults = true }
 
     private class FakeStore : DataStore<ChatData> {
         private val state = MutableStateFlow(ChatData())
@@ -123,7 +124,7 @@ class ChatStoreTest {
                 conversation("c1", turn("t1", TurnStatus.Done), turn("t2", TurnStatus.Streaming)),
             ),
         )
-        file.writeText(Json { encodeDefaults = true }.encodeToString(ChatData.serializer(), seeded))
+        file.writeText(encoder.encodeToString(ChatData.serializer(), seeded))
         val loaded = ChatStore.forFile(file, scope()).data.first()
         assertEquals(
             listOf(TurnStatus.Done, TurnStatus.Stopped),
@@ -136,6 +137,22 @@ class ChatStoreTest {
         val file = File(dir, "corrupt.json")
         file.writeText("{ this is not json \"user text that must not surface\"")
         assertEquals(ChatData(), ChatStore.forFile(file, scope()).data.first())
+    }
+
+    @Test
+    fun unknownTurnStatusKeepsTheRestOfTheData() = runBlocking {
+        val file = File(dir, "newer.json")
+        val seeded = ChatData(
+            conversations = listOf(conversation("c1", turn("t1", TurnStatus.Done), turn("t2", TurnStatus.Done))),
+            usage = listOf(UsageRow("2026-12", "model-a", Usage(input = 9))),
+        )
+        file.writeText(
+            encoder.encodeToString(ChatData.serializer(), seeded)
+                .replaceFirst("\"status\":\"Done\"", "\"status\":\"FromTheFuture\""),
+        )
+        val loaded = ChatStore.forFile(file, scope()).data.first()
+        assertEquals(listOf(TurnStatus.Failed, TurnStatus.Done), loaded.conversations.single().turns.map { it.status })
+        assertEquals(seeded.usage, loaded.usage)
     }
 
     @Test

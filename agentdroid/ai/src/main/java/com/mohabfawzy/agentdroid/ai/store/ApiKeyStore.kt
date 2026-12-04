@@ -48,6 +48,7 @@ class ApiKeyStore(private val prefs: SharedPreferences, private val cipher: Secr
      * is gone or invalidated, the tag check fails, or the stored text is corrupt) is cleared.
      * Any other failure is [KeyRead.Locked] and keeps the ciphertext.
      */
+    @Synchronized
     fun read(): KeyRead {
         val stored = prefs.getString(KEY, null) ?: return KeyRead.None
         val blob = try {
@@ -56,31 +57,48 @@ class ApiKeyStore(private val prefs: SharedPreferences, private val cipher: Secr
             return clearUnreadable()
         }
         return try {
-            KeyRead.Found(cipher.decrypt(blob).decodeToString())
+            val plain = cipher.decrypt(blob)
+            try {
+                KeyRead.Found(plain.decodeToString())
+            } finally {
+                plain.fill(0)
+            }
         } catch (e: Exception) {
             if (e.isPermanent()) clearUnreadable() else KeyRead.Locked
         }
     }
 
     /** Trims, then stores [raw] only if it is 20..400 printable-ASCII characters (0x21..0x7E). */
+    @Synchronized
     fun save(raw: String): SaveResult {
         val key = raw.trim()
         if (key.length !in MIN_LENGTH..MAX_LENGTH || key.any { it !in PRINTABLE }) {
             return SaveResult.NotAValidKey
         }
+        val plain = key.encodeToByteArray()
         val encoded = try {
-            Base64.encodeToString(cipher.encrypt(key.encodeToByteArray()), Base64.NO_WRAP)
+            Base64.encodeToString(cipher.encrypt(plain), Base64.NO_WRAP)
         } catch (_: Exception) {
+            // Keep the old ciphertext and its wrapping key: a failed save changes nothing.
             return SaveResult.WriteFailed
+        } finally {
+            plain.fill(0)
         }
         if (!prefs.edit().putString(KEY, encoded).commit()) return SaveResult.WriteFailed
         _hasKey.value = true
         return SaveResult.Saved
     }
 
-    fun remove() {
-        prefs.edit().remove(KEY).commit()
+    /**
+     * Deletes the stored key and its Keystore wrapping key. Returns false, changing nothing,
+     * when the write failed: the key is then still stored and [hasKey] stays true.
+     */
+    @Synchronized
+    fun remove(): Boolean {
+        if (!prefs.edit().remove(KEY).commit()) return false
+        cipher.discardKey()
         _hasKey.value = false
+        return true
     }
 
     /** The last four characters of the stored key, or null when none can be read now. */
@@ -102,8 +120,14 @@ class ApiKeyStore(private val prefs: SharedPreferences, private val cipher: Secr
         private const val MAX_LENGTH = 400
         private val PRINTABLE = '\u0021'..'\u007e'
 
-        /** [cipher] is only replaced in tests: the Keystore does not exist under Robolectric. */
-        fun create(context: Context, cipher: SecretCipher = KeystoreSecretCipher()): ApiKeyStore =
+        /**
+         * Make one instance per process ([hasKey] is per instance). The constructor, [read],
+         * [save], [remove] and [lastFour] do disk and Keystore work: call them off the main thread.
+         */
+        fun create(context: Context): ApiKeyStore = create(context, KeystoreSecretCipher())
+
+        /** Tests pass a fake [cipher]: the Keystore does not exist under Robolectric. */
+        internal fun create(context: Context, cipher: SecretCipher): ApiKeyStore =
             ApiKeyStore(
                 context.getSharedPreferences(AgentdroidStorage.SECRETS_PREFS, Context.MODE_PRIVATE),
                 cipher,

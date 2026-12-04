@@ -40,6 +40,7 @@ class ChatStore(private val store: DataStore<ChatData>) {
     suspend fun clearConversations() = update { it.copy(conversations = emptyList()) }
 
     companion object {
+        /** Make one instance per process: DataStore throws if a second one opens the same file. */
         fun create(context: Context, scope: CoroutineScope): ChatStore =
             forFile(File(context.noBackupFilesDir, AgentdroidStorage.CHAT_FILE), scope)
 
