@@ -6,7 +6,9 @@ import com.mohabfawzy.agentdroid.ai.model.ChatRequest
 import com.mohabfawzy.agentdroid.ai.model.Usage
 import java.io.IOException
 import java.net.SocketTimeoutException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.toList
@@ -168,6 +170,23 @@ class AnthropicClientTest {
     }
 
     @Test
+    fun aCancelThatIsNotTheCollectorsBecomesAFailure() {
+        val events = run(FakeTransport().replyThrow(CancellationException("internal timeout")))
+        assertEquals(listOf<AiEvent>(AiEvent.Failed(AiError.ProviderDown, null)), events)
+    }
+
+    @Test
+    fun aBodyOfEndlessBlankLinesStillEnds() {
+        val transport = object : HttpTransport {
+            override suspend fun <T> postStreaming(
+                url: String, headers: Map<String, String>, body: String, block: suspend (StreamResponse) -> T,
+            ): T = block(StreamResponse(500, emptyMap()) { "" })
+        }
+        val events = runBlocking { withTimeout(10_000) { client(transport).stream(request()).toList() } }
+        assertEquals(AiEvent.Failed(AiError.ProviderDown, null), events.single())
+    }
+
+    @Test
     fun fallbackRejectionResendsWithoutFallbacksOnce() {
         val transport = FakeTransport()
             .replyStatus(400, errorBody("fallbacks is not supported"))
@@ -194,7 +213,7 @@ class AnthropicClientTest {
         val transport = FakeTransport().replyStatus(400, errorBody("messages: roles must alternate"))
         val events = run(transport)
         assertEquals(1, transport.requests.size)
-        assertEquals(AiError.BadRequest("messages: roles must alternate"), failure(events).error)
+        assertEquals(AiError.BadRequest("invalid_request_error"), failure(events).error)
     }
 
     @Test
@@ -253,9 +272,9 @@ class AnthropicClientTest {
             assertTrue("$name: expected a Failed, got $events", events.last() is AiEvent.Failed)
             events.forEach { assertNoKey(it, name, sk) }
         }
-        // The two that keep the API's text keep it with the key replaced.
+        // The 400 keeps only the fixed error type, never the echoed text.
         val bad = failure(run(FakeTransport().replyStatus(400, errorBody(echoing)))).error as AiError.BadRequest
-        assertEquals("request with [redacted] and [redacted] was rejected", bad.detail)
+        assertEquals("invalid_request_error", bad.detail)
     }
 
     private fun assertNoKey(event: AiEvent, name: String = "", sk: String = "sk-ant-api03-REALLOOKING_key-1234") {

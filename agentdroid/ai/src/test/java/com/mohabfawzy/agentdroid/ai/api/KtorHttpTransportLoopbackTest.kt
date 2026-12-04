@@ -50,7 +50,7 @@ class KtorHttpTransportLoopbackTest {
         server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
         server.executor = executor
         server.start()
-        transport = KtorHttpTransport("http://127.0.0.1:${server.address.port}")
+        transport = KtorHttpTransport(server.address.port)
     }
 
     @After
@@ -144,7 +144,7 @@ class KtorHttpTransportLoopbackTest {
             exchange.close()
         }
         val events = runBlocking { withTimeout(15_000) { AnthropicClient(transport) { key }.stream(request("claude-haiku-5-5")).toList() } }
-        assertEquals(listOf<AiEvent>(AiEvent.Failed(AiError.BadRequest("bad [redacted]"), null)), events)
+        assertEquals(listOf<AiEvent>(AiEvent.Failed(AiError.BadRequest("invalid_request_error"), null)), events)
     }
 
     @Test
@@ -228,9 +228,44 @@ class KtorHttpTransportLoopbackTest {
     }
 
     @Test
-    fun theInternalConstructorOnlyAimsAtLoopback() {
-        assertThrows(IllegalArgumentException::class.java) { KtorHttpTransport("http://example.com") }
-        assertThrows(IllegalArgumentException::class.java) { KtorHttpTransport("https://api.anthropic.com") }
+    fun noUrlCanSteerTheTestTransportAwayFromLoopback() {
+        server.createContext("/v1/messages") { exchange ->
+            record(exchange)
+            exchange.sendResponseHeaders(200, -1)
+            exchange.close()
+        }
+        // userinfo tricks that a prefix check on a caller-supplied base URL would let through
+        for (url in listOf(
+            "https://127.0.0.1:1@evil.example/v1/messages",
+            "https://evil.example@api.anthropic.com/v1/messages",
+        )) {
+            seen.set(null)
+            runBlocking { withTimeout(15_000) { transport.postStreaming(url, emptyMap(), "{}") { it.status } } }
+            assertEquals("/v1/messages", seen.get()!!.path)
+        }
+        assertThrows(IllegalArgumentException::class.java) { KtorHttpTransport(0) }
+        assertThrows(IllegalArgumentException::class.java) { KtorHttpTransport(70_000) }
+    }
+
+    @Test
+    fun theRequestIsNotResentWhenTheConnectionDropsAfterItWasRead() {
+        val hits = java.util.concurrent.atomic.AtomicInteger()
+        server.createContext("/v1/messages") { exchange ->
+            hits.incrementAndGet()
+            exchange.requestBody.readBytes()
+            exchange.close() // no response at all
+        }
+        val events = runBlocking { withTimeout(15_000) { AnthropicClient(transport) { key }.stream(request()).toList() } }
+        assertTrue(events.single() is AiEvent.Failed)
+        assertEquals("the request must reach the server once", 1, hits.get())
+    }
+
+    @Test
+    fun okHttpConnectionRetryIsOff() {
+        val builder = okhttp3.OkHttpClient.Builder()
+        assertTrue(builder.build().retryOnConnectionFailure)
+        KtorHttpTransport.configureOkHttp(builder)
+        assertFalse(builder.build().retryOnConnectionFailure)
     }
 
     @Test

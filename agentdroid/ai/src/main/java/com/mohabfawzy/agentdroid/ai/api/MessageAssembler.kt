@@ -16,7 +16,7 @@ import kotlinx.serialization.json.contentOrNull
  * delta types are kept or ignored, never fatal. Call [finish] after [StreamEvent.MessageStop]
  * (a stream that ended early still finishes, with whatever arrived).
  */
-class MessageAssembler {
+class MessageAssembler(private val requestedModel: String? = null) {
     private class Block(val start: JsonObject) {
         var text: StringBuilder? = null
         var thinking: StringBuilder? = null
@@ -86,8 +86,10 @@ class MessageAssembler {
             return listOf(ModelUsage(answering, inputUsage.copy(output = output)))
         }
         val sums = linkedMapOf<String, Usage>()
-        for (iteration in iterations) {
-            val key = iteration.model ?: answering
+        for ((index, iteration) in iterations.withIndex()) {
+            // An entry names its own model (a fallback_message always does). A first entry that does
+            // not was the requested model's attempt, which can differ from message_start's model.
+            val key = iteration.model ?: if (index == 0) requestedModel ?: answering else answering
             sums[key] = (sums[key] ?: Usage()) + iteration.usage
         }
         return sums.map { (name, usage) -> ModelUsage(name, usage) }

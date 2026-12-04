@@ -15,7 +15,7 @@ import kotlinx.serialization.json.longOrNull
  * One attempt's usage from `message_delta.usage.iterations`. [model] is the model that ran the
  * attempt; null when the entry names none (the answering model is assumed).
  */
-data class UsageIteration(val model: String?, val usage: Usage)
+data class UsageIteration(val model: String?, val usage: Usage, val type: String? = null)
 
 sealed interface StreamEvent {
     data class MessageStart(val model: String, val usage: Usage) : StreamEvent
@@ -94,7 +94,7 @@ object StreamEventDecoder {
     private fun iterationsOf(usage: JsonObject?): List<UsageIteration>? {
         val entries = (usage?.get("iterations") as? JsonArray)?.mapNotNull { it as? JsonObject }
         if (entries.isNullOrEmpty()) return null
-        return entries.map { UsageIteration(it.string("model"), usageOf(it)) }
+        return entries.map { UsageIteration(it.string("model"), usageOf(it), it.string("type")) }
     }
 
     private fun usageOf(usage: JsonObject?): Usage = Usage(

@@ -10,7 +10,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class HttpErrorsTest {
-    private fun body(message: String) = """{"type":"error","error":{"type":"x","message":"$message"}}"""
+    private fun body(message: String, type: String = "invalid_request_error") =
+        """{"type":"error","error":{"type":"$type","message":"$message"}}"""
 
     private fun map(status: Int, body: String = "", headers: Map<String, String> = emptyMap()) =
         mapHttpError(status, headers, body)
@@ -19,13 +20,13 @@ class HttpErrorsTest {
 
     @Test fun status402IsBilling() = assertEquals(AiError.Billing, map(402, body("credit balance too low")))
 
-    @Test fun status403IsPermissionWithMessage() = assertEquals(AiError.Permission("no access"), map(403, body("no access")))
+    @Test fun status403IsPermissionWithMessage() = assertEquals(AiError.Permission("permission_error"), map(403, body("no access", "permission_error")))
 
-    @Test fun status400IsBadRequestWithMessage() = assertEquals(AiError.BadRequest("bad shape"), map(400, body("bad shape")))
+    @Test fun status400IsBadRequestWithMessage() = assertEquals(AiError.BadRequest("invalid_request_error"), map(400, body("bad shape")))
 
-    @Test fun status404IsBadRequest() = assertEquals(AiError.BadRequest("no model"), map(404, body("no model")))
+    @Test fun status404IsBadRequest() = assertEquals(AiError.BadRequest("not_found_error"), map(404, body("no model", "not_found_error")))
 
-    @Test fun status413IsBadRequest() = assertEquals(AiError.BadRequest("too big"), map(413, body("too big")))
+    @Test fun status413IsBadRequest() = assertEquals(AiError.BadRequest("request_too_large"), map(413, body("too big", "request_too_large")))
 
     @Test fun status429ReadsRetryAfter() =
         assertEquals(AiError.RateLimited(12), map(429, body("slow"), mapOf("retry-after" to "12")))
@@ -43,9 +44,15 @@ class HttpErrorsTest {
         for (status in listOf(200, 301, 408, 418)) assertEquals("$status", AiError.ProviderDown, map(status))
     }
 
-    @Test fun messageIsCutTo200Characters() {
-        val error = map(400, body("a".repeat(500))) as AiError.BadRequest
-        assertEquals(200, error.detail!!.length)
+    @Test fun detailIsTheErrorTypeNeverTheMessage() {
+        val error = map(400, body("echoed test-key-not-real and sk-ant-api03-XyZ")) as AiError.BadRequest
+        assertEquals("invalid_request_error", error.detail)
+    }
+
+    @Test fun aTypeThatIsNotAPlainCodeIsDropped() {
+        assertEquals(AiError.BadRequest(null), map(400, body("m", "has spaces and test-key-not-real")))
+        assertEquals(AiError.BadRequest(null), map(400, body("m", "sk-ant-api03-AbC")))
+        assertEquals(AiError.BadRequest(null), map(400, body("m", "A".repeat(10))))
     }
 
     @Test fun unreadableBodyHasNoMessage() {
@@ -59,19 +66,15 @@ class HttpErrorsTest {
         assertFalse(error.toString().contains("test-key-not-real"))
     }
 
-    @Test fun messagesHaveTheKeyAndAnythingKeyShapedRemoved() {
-        val error = mapHttpError(
-            400, emptyMap(), body("header test-key-not-real was bad, saw sk-ant-api03-AbC_d-123 too"),
-            secrets = listOf("test-key-not-real"),
-        )
-        assertEquals(AiError.BadRequest("header [redacted] was bad, saw [redacted] too"), error)
-    }
-
     @Test fun classifyFailureByType() {
         assertEquals(AiError.ProviderDown, classifyFailure(SocketTimeoutException("x")))
         assertEquals(AiError.ProviderDown, classifyFailure(HttpRequestTimeoutException("https://x", 1L)))
         assertEquals(AiError.Offline, classifyFailure(IOException("x")))
         assertEquals(AiError.Offline, classifyFailure(UnknownHostException("x")))
+        // Ktor wraps a failed body read in an IOException: the timeout below it still decides.
+        assertEquals(AiError.ProviderDown, classifyFailure(IOException("closed", SocketTimeoutException("read"))))
+        assertEquals(AiError.ProviderDown, classifyFailure(IOException("a", IOException("b", HttpRequestTimeoutException("https://x", 1L)))))
+        assertEquals(AiError.Offline, classifyFailure(IOException("closed", IOException("reset"))))
         assertEquals(AiError.ProviderDown, classifyFailure(IllegalArgumentException("x")))
         assertEquals(AiError.ProviderDown, classifyFailure(IllegalStateException("x")))
     }

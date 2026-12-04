@@ -18,24 +18,26 @@ import java.net.URI
  * Ktor over OkHttp. The client is created on the first call. There is no `Logging` plugin and
  * no redirect following: the key must never be logged and never be sent to another host.
  *
- * [testBaseUrl] (the internal constructor, used only from test sources) sends the request to a
- * loopback server at that base URL, keeping the URL's path. `requireHttps` still runs on the
+ * [testPort] (the internal constructor, used only from test sources) sends the request to a
+ * loopback server on that port, keeping the URL's path. `requireHttps` still runs on the
  * URL the caller passes, which stays the HTTPS constant.
  */
-class KtorHttpTransport internal constructor(private val testBaseUrl: String?) : HttpTransport {
+class KtorHttpTransport internal constructor(testPort: Int?) : HttpTransport {
 
     /** Production: every request goes to the URL it is given, which must be HTTPS. */
     constructor() : this(null)
 
-    init {
-        // The internal constructor exists for the loopback test only: it can never aim at a real host.
-        require(testBaseUrl == null || testBaseUrl.startsWith("http://127.0.0.1:")) { "Loopback only." }
+    // Built here from a port, never taken from a caller, so no URL can steer it to another host.
+    private val testBaseUrl: String? = testPort?.let {
+        require(it in 1..65_535) { "Bad port." }
+        "http://127.0.0.1:$it"
     }
 
     private val lazyClient = lazy {
         HttpClient(OkHttp) {
             expectSuccess = false
             followRedirects = false
+            engine { config { configureOkHttp(this) } }
             install(HttpTimeout) {
                 connectTimeoutMillis = 15_000
                 socketTimeoutMillis = 60_000
@@ -74,7 +76,15 @@ class KtorHttpTransport internal constructor(private val testBaseUrl: String?) :
         if (lazyClient.isInitialized()) client.close()
     }
 
-    private companion object {
+    internal companion object {
         const val MAX_LINE_CHARS = 1 shl 20
+
+        /**
+         * OkHttp resends a request on some connection failures. A resent POST can bill the same
+         * input twice, so it is off: the owner's Retry is the only resend (besides R4).
+         */
+        fun configureOkHttp(builder: okhttp3.OkHttpClient.Builder) {
+            builder.retryOnConnectionFailure(false)
+        }
     }
 }

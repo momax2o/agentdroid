@@ -7,6 +7,8 @@ import com.mohabfawzy.agentdroid.ai.model.ChatRequest
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.ProducerScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 
@@ -41,7 +43,10 @@ class AnthropicClient(
                 attempt(request, key, withFallbacks = false) { assembler = it }
             }
         } catch (e: CancellationException) {
-            throw e
+            // Our collector's cancel ends the flow. Any other cancel (a timeout inside the transport
+            // or the key lookup) would end it silently, so it becomes a failure.
+            currentCoroutineContext().ensureActive()
+            send(AiEvent.Failed(AiError.ProviderDown, assembler?.usageSoFar()))
         } catch (t: Throwable) {
             // Only the type is read: a header exception can carry the key in its message.
             send(AiEvent.Failed(classifyFailure(t), assembler?.usageSoFar()))
@@ -63,12 +68,12 @@ class AnthropicClient(
             if (withFallbacks && response.status == 400 && rejectsFallbacks(body)) {
                 return@postStreaming Attempt.FallbacksRejected
             }
-            send(AiEvent.Failed(mapHttpError(response.status, response.headers, body, listOf(key)), null))
+            send(AiEvent.Failed(mapHttpError(response.status, response.headers, body), null))
             return@postStreaming Attempt.Finished
         }
 
         val parser = SseParser()
-        val assembler = MessageAssembler().also(onAssembler)
+        val assembler = MessageAssembler(request.model).also(onAssembler)
         var started = false
         while (true) {
             val line = response.readLine() ?: break
@@ -101,9 +106,12 @@ class AnthropicClient(
     /** Reads at most [MAX_ERROR_BODY] characters of an error body; a read failure leaves what was read. */
     private suspend fun readCapped(response: StreamResponse): String {
         val text = StringBuilder()
+        var read = 0
         try {
-            while (text.length < MAX_ERROR_BODY) {
+            // Counts every line, empty ones included, so a body of blank lines still ends.
+            while (read < MAX_ERROR_BODY) {
                 val line = response.readLine() ?: break
+                read += line.length + 1
                 if (text.isNotEmpty()) text.append('\n')
                 text.append(line)
             }
