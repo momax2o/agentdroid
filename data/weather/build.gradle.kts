@@ -56,6 +56,7 @@ dependencies {
     implementation(project(":core:crashreporter"))
     implementation(project(":core:preferences"))
     implementation(project(":core:permissions"))
+    implementation(project(":agentdroid:core"))
     implementation(project(":core:i18n"))
     implementation(project(":core:devicepose"))
 

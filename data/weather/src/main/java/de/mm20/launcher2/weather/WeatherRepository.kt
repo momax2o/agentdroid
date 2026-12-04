@@ -1,5 +1,6 @@
 package de.mm20.launcher2.weather
 
+import com.mohabfawzy.agentdroid.core.SafeMode
 import android.content.Context
 import android.util.Log
 import androidx.work.*
@@ -210,6 +211,9 @@ class WeatherUpdateWorker(
     private val locationProvider: DevicePoseProvider by inject()
 
     override suspend fun doWork(): Result {
+        // Safe mode: Koin is not started. Retry later instead of touching the
+        // injected fields (that would fail the work and log a Koin error).
+        if (SafeMode.isActive) return Result.retry()
         Log.d("WeatherUpdateWorker", "Requesting weather data")
         val settingsData = settings.first()
         val provider = WeatherProvider.getInstance(settingsData.provider)

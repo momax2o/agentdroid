@@ -26,3 +26,26 @@ fun safeModeApps(sources: List<SafeModeSource>): List<SafeModeApp> {
                 .thenBy { it.packageName }
         )
 }
+
+/**
+ * Loads one [SafeModeSource] per profile without ever throwing, so the safe
+ * mode screen (and its two buttons) always renders. A profile whose [load]
+ * throws is skipped; if listing the profiles throws, the result is empty.
+ */
+fun <P> loadSafeModeSources(
+    profiles: () -> List<P>,
+    load: (P) -> SafeModeSource,
+): List<SafeModeSource> {
+    val all = try {
+        profiles()
+    } catch (e: Exception) {
+        return emptyList()
+    }
+    return all.mapNotNull { profile ->
+        try {
+            load(profile)
+        } catch (e: Exception) {
+            null
+        }
+    }
+}

@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import com.mohabfawzy.agentdroid.core.SafeMode
 import de.mm20.launcher2.crashreporter.CrashReporter
 import de.mm20.launcher2.preferences.weather.WeatherSettings
 import de.mm20.launcher2.serialization.Json
@@ -25,6 +26,8 @@ class BreezyWeatherReceiver : BroadcastReceiver(), KoinComponent {
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
     override fun onReceive(context: Context, intent: Intent) {
+        // Safe mode: Koin is not started; drop the update rather than touch settings.
+        if (SafeMode.isActive) return
         scope.launch {
             val provider = settings.providerId.first()
             if (provider != BreezyWeatherProvider.Id) {

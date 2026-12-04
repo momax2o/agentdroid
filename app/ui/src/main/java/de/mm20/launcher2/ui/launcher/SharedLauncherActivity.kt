@@ -36,7 +36,6 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.flowWithLifecycle
-import com.mohabfawzy.agentdroid.safemode.SafeMode
 import com.mohabfawzy.agentdroid.safemode.SafeModeActivity
 import de.mm20.launcher2.ktx.isAtLeastApiLevel
 import de.mm20.launcher2.preferences.GestureAction
@@ -93,14 +92,10 @@ abstract class SharedLauncherActivity(
     internal val enterHomeTransitionManager = EnterHomeTransitionManager()
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        if (SafeMode.isActive) {
-            // Koin was not started. finish() in onCreate skips onStart/onResume, so
-            // BaseActivity's Koin-injected PermissionsManager is never touched.
-            startActivity(
-                Intent(this, SafeModeActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
-            finish()
+        // Safe mode (Koin not started): start SafeModeActivity and finish. finish() in
+        // onCreate skips onStart/onResume, so BaseActivity's Koin-injected
+        // PermissionsManager is never touched.
+        if (SafeModeActivity.redirectIfActive(this)) {
             super.onCreate(null)
             return
         }

@@ -1,5 +1,6 @@
 package com.mohabfawzy.agentdroid.safemode
 
+import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.LauncherApps
@@ -50,6 +51,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.mohabfawzy.agentdroid.core.AgentdroidStorage
+import com.mohabfawzy.agentdroid.core.SafeMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -100,17 +102,28 @@ class SafeModeActivity : ComponentActivity() {
         refreshKey++
     }
 
+    /**
+     * Never throws: a bad profile is skipped and any other failure yields an
+     * empty list, so the banner and both buttons always render.
+     */
     private fun loadApps(): Pair<Map<String, UserHandle>, List<SafeModeApp>> {
-        val users = linkedMapOf<String, UserHandle>()
-        val sources = launcherApps.profiles.map { user ->
-            val label = uniqueLabel(profileLabel(user), users.keys)
-            users[label] = user
-            val apps = launcherApps.getActivityList(null, user)
-                .filter { it.componentName.packageName != packageName }
-                .map { SafeModeApp(it.label.toString(), it.componentName.packageName, label) }
-            SafeModeSource(label, apps)
+        return try {
+            val users = linkedMapOf<String, UserHandle>()
+            val sources = loadSafeModeSources(
+                profiles = { launcherApps.profiles },
+                load = { user ->
+                    val label = uniqueLabel(profileLabel(user), users.keys)
+                    val apps = launcherApps.getActivityList(null, user)
+                        .filter { it.componentName.packageName != packageName }
+                        .map { SafeModeApp(it.label.toString(), it.componentName.packageName, label) }
+                    users[label] = user
+                    SafeModeSource(label, apps)
+                },
+            )
+            users to safeModeApps(sources)
+        } catch (e: Exception) {
+            emptyMap<String, UserHandle>() to emptyList()
         }
-        return users to safeModeApps(sources)
     }
 
     private fun profileLabel(user: UserHandle): String {
@@ -173,6 +186,21 @@ class SafeModeActivity : ComponentActivity() {
     companion object {
         /** Upstream launcher activity, referenced by name to avoid a module dependency. */
         const val LAUNCHER_ACTIVITY = "de.mm20.launcher2.ui.launcher.LauncherActivity"
+
+        /**
+         * For Koin-backed activities: call as the first statement of onCreate.
+         * In safe mode it opens [SafeModeActivity], finishes [activity] and returns
+         * true; the caller must then call `super.onCreate(null)` and return. Since
+         * finish() runs inside onCreate, onStart/onResume (and their Koin use) never run.
+         */
+        fun redirectIfActive(activity: Activity): Boolean {
+            if (!SafeMode.isActive) return false
+            activity.startActivity(
+                Intent(activity, SafeModeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+            activity.finish()
+            return true
+        }
     }
 }
 

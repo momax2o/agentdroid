@@ -1,5 +1,6 @@
 package de.mm20.launcher2.ui.settings
 
+import com.mohabfawzy.agentdroid.safemode.SafeModeActivity
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.SystemBarStyle
@@ -152,6 +153,11 @@ class SettingsActivity : BaseActivity() {
     private var initialRoute by mutableStateOf<NavKey?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Exported entry point: in safe mode (Koin not started) show safe mode instead.
+        if (SafeModeActivity.redirectIfActive(this)) {
+            super.onCreate(null)
+            return
+        }
         super.onCreate(savedInstanceState)
         WindowCompat.enableEdgeToEdge(window)
 

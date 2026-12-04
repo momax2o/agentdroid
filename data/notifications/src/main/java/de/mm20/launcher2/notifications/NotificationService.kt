@@ -5,6 +5,7 @@ import android.content.Intent
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
+import com.mohabfawzy.agentdroid.core.SafeMode
 import de.mm20.launcher2.permissions.PermissionsManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -27,6 +28,9 @@ class NotificationService : NotificationListenerService() {
 
     override fun onListenerConnected() {
         super.onListenerConnected()
+        // Safe mode: Koin is not started, so the injected fields must not be touched.
+        // Stay bound (no requestUnbind) so the user's notification-access grant is kept.
+        if (SafeMode.isActive) return
         Log.d("MM20", "Notification listener connected")
         permissionsManager.reportNotificationListenerState(true)
         instance = WeakReference(this)
@@ -47,6 +51,7 @@ class NotificationService : NotificationListenerService() {
 
     override fun onNotificationRankingUpdate(rankingMap: RankingMap?) {
         super.onNotificationRankingUpdate(rankingMap)
+        if (SafeMode.isActive) return
         scope.launch {
             val notifications = notificationRepository.getNotifications()
 
@@ -70,11 +75,13 @@ class NotificationService : NotificationListenerService() {
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
         super.onNotificationRemoved(sbn)
+        if (SafeMode.isActive) return
         notificationRepository.onNotificationRemoved(sbn.key)
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification, rankingMap: RankingMap) {
         super.onNotificationPosted(sbn, rankingMap)
+        if (SafeMode.isActive) return
 
         val ranking = Ranking()
         rankingMap.getRanking(sbn.key, ranking)
@@ -85,6 +92,7 @@ class NotificationService : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         super.onListenerDisconnected()
+        if (SafeMode.isActive) return
         permissionsManager.reportNotificationListenerState(false)
         notificationRepository.setNotifications(emptyList())
         Log.d("MM20", "Notification listener disconnected")

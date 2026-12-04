@@ -42,4 +42,37 @@ class SafeModeAppsTest {
         assertEquals(setOf("Personal", "Work"), result.map { it.profileLabel }.toSet())
         assertEquals(listOf("com.android.chrome", "com.android.chrome"), result.map { it.packageName })
     }
+
+    private fun source(label: String) =
+        SafeModeSource(label, listOf(SafeModeApp("App $label", "com.example.$label", label)))
+
+    @Test
+    fun profileThatThrowsIsSkipped() {
+        val sources = loadSafeModeSources(
+            profiles = { listOf("Personal", "Work") },
+            load = { if (it == "Work") throw SecurityException("profile locked") else source(it) },
+        )
+
+        assertEquals(listOf("Personal"), sources.map { it.profileLabel })
+    }
+
+    @Test
+    fun failureListingProfilesYieldsEmpty() {
+        val sources = loadSafeModeSources<String>(
+            profiles = { throw IllegalStateException("system server died") },
+            load = { source(it) },
+        )
+
+        assertEquals(emptyList<SafeModeSource>(), sources)
+    }
+
+    @Test
+    fun allProfilesFailingYieldsEmpty() {
+        val sources = loadSafeModeSources(
+            profiles = { listOf("Personal", "Work") },
+            load = { throw RuntimeException("boom") },
+        )
+
+        assertEquals(emptyList<SafeModeSource>(), sources)
+    }
 }
