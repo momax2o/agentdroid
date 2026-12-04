@@ -62,12 +62,32 @@ const val OpenInBrowserTag = "artifact_open_in_browser"
  * refused here and nothing is launched for it.
  */
 internal object ArtifactLinks {
-    /** The URL as a [Uri] when it is http or https (scheme compared case-insensitively) with a host. */
+    private val HostChars = Regex("[A-Za-z0-9.-]+")
+    private val Ipv6Literal = Regex("""\[[0-9A-Fa-f:.]+]""")
+    private val EncodedTricks = Regex("%5c|%09|%0a|%0d", RegexOption.IGNORE_CASE)
+
+    /**
+     * The URL as a [Uri] when it is http or https (scheme compared case-insensitively) with a plain
+     * host. Anything a parser could read differently from a browser is refused: a backslash,
+     * whitespace, control characters or encoded \, tab, CR and LF in the authority (android.net.Uri
+     * and browsers disagree on where the host is), any userinfo, and a host outside
+     * letters, digits, dot, hyphen or a bracketed IPv6 literal.
+     */
     fun openable(url: String): Uri? {
-        val uri = Uri.parse(url.trim())
+        val raw = url.trim()
+        val uri = Uri.parse(raw)
         val scheme = uri.scheme?.lowercase() ?: return null
         if (scheme != "http" && scheme != "https") return null
-        if (uri.host.isNullOrEmpty()) return null
+        // The raw text between "//" and the first path, query or fragment mark.
+        val afterScheme = raw.substring(scheme.length + 1)
+        if (!afterScheme.startsWith("//")) return null
+        val authority = afterScheme.substring(2).takeWhile { it != '/' && it != '?' && it != '#' }
+        if (authority.any { it == '\\' || it == '@' || it.isWhitespace() || it.isISOControl() }) return null
+        if (EncodedTricks.containsMatchIn(authority)) return null
+        if (uri.userInfo != null) return null
+        val host = uri.host
+        if (host.isNullOrEmpty()) return null
+        if (!HostChars.matches(host) && !Ipv6Literal.matches(host)) return null
         // Normalised, so "HTTPS://" still resolves to a browser.
         return uri.buildUpon().scheme(scheme).build()
     }

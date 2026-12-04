@@ -391,14 +391,34 @@ class ArtifactsPageTest {
             "",
             "https:",
             "https://",
+            "https://evil.com\\@good.com/",
+            "https://evil.com%5C@good.com/",
+            "https://evil.com%5c@good.com/",
+            "https://user@good.com/",
+            "https://good.com	.evil.com/",
+            "https://good.com%09.evil.com/",
+            "https://good.com%0a.evil.com/",
+            "https://good.com%0D.evil.com/",
+            "https://ex ample.com/",
+            "https://exa_mple.com/",
         )) {
             assertNull("$url is refused", ArtifactLinks.browserIntent(url))
         }
     }
 
     @Test
+    fun backslashAuthorityCannotShowOneHostAndOpenAnother() {
+        // Uri reads the host after the "\@" as good.com; a browser goes to evil.com.
+        val url = "https://evil.com\\@good.com/"
+        assertNull("displayed host for $url", ArtifactLinks.host(url))
+        assertNull("intent for $url", ArtifactLinks.browserIntent(url))
+    }
+
+    @Test
     fun hostIsTheHostAndNothingElse() {
-        assertEquals("example.com", ArtifactLinks.host("https://user:pw@example.com:8443/path?q=1#frag"))
+        assertEquals("example.com", ArtifactLinks.host("https://example.com:8443/path?q=1#frag"))
+        assertEquals("[::1]", ArtifactLinks.host("https://[::1]:8080/x"))
+        assertNull("userinfo is refused", ArtifactLinks.host("https://user:pw@example.com/path"))
         assertEquals("example.com", ArtifactLinks.host("HTTPS://Example.com/a")!!.lowercase())
         assertNull(ArtifactLinks.host("javascript:alert(1)"))
         assertFalse(ArtifactLinks.host("https://example.com/path?q=1")!!.contains("/"))
