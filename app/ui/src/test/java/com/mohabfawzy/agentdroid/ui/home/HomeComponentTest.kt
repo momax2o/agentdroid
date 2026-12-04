@@ -22,6 +22,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import com.mohabfawzy.agentdroid.data.PageKind
+import com.mohabfawzy.agentdroid.glass.theme.GlassTheme
+import java.time.LocalDate
+import java.time.LocalTime
 import com.mohabfawzy.agentdroid.home.seams.HomeActions
 import de.mm20.launcher2.ui.launcher.scaffold.Gesture
 import de.mm20.launcher2.ui.launcher.scaffold.LauncherScaffoldState
@@ -43,6 +46,27 @@ import org.robolectric.RobolectricTestRunner
 class HomeComponentTest {
     @get:Rule
     val rule = createComposeRule()
+
+    /** The real Today layout with stand-in slots, so no Koin is needed. Plain mode, nothing to scroll. */
+    @androidx.compose.runtime.Composable
+    private fun TodayStandIn(home: HomeComponent, modifier: Modifier) {
+        GlassTheme(reduceMotion = true) {
+            TodayContent(
+                state = TodayState.Loading.copy(aiEnabled = false, now = LocalTime.of(9, 41), loaded = true),
+                date = LocalDate.of(2026, 12, 4),
+                staleMinutes = null,
+                scroll = home.todayScroll,
+                actions = TodayActions(openWaiting = {}, turnOnCalendar = {}),
+                slots = TodaySlots(
+                    media = {},
+                    stack = { _, _ -> },
+                    favorite = {},
+                    pinnedChat = {},
+                ),
+                modifier = modifier,
+            )
+        }
+    }
 
     /** A scaffold state as the launcher builds it: swipe up opens the drawer (search). */
     private fun scaffoldState(home: HomeComponent, scope: CoroutineScope): LauncherScaffoldState {
@@ -76,7 +100,7 @@ class HomeComponentTest {
         assertEquals(true, home.isAtTop.value)
         assertEquals(true, home.isAtBottom.value)
 
-        rule.setContent { TodayPage(home.todayScroll, editMode = false, Modifier.fillMaxSize()) }
+        rule.setContent { TodayStandIn(home, Modifier.fillMaxSize()) }
         rule.runOnIdle {
             assertEquals(0, home.todayScroll.maxValue)
             assertEquals(true, home.isAtTop.value)
@@ -112,7 +136,7 @@ class HomeComponentTest {
                     .nestedScroll(connection)
                     .draggable2D(rememberDraggable2DState { state.onDrag(it) }),
             ) {
-                TodayPage(home.todayScroll, editMode = false, Modifier.fillMaxSize().testTag("today"))
+                TodayStandIn(home, Modifier.fillMaxSize().testTag("today"))
             }
         }
         rule.onNodeWithTag("today").performTouchInput { swipeUp() }

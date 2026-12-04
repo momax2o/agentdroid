@@ -22,6 +22,7 @@ import com.mohabfawzy.agentdroid.home.layout.GridSize
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -83,6 +84,7 @@ internal class HomeComponent : ScaffoldComponent(), KoinComponent {
     override val handlesTapGestures: Boolean = true
 
     internal val todayScroll = ScrollState(0)
+    private val todayHits = TodayHitMap()
     private val agentsListState = LazyListState()
 
     internal var settledKind: PageKind? by mutableStateOf(null)
@@ -284,8 +286,9 @@ internal class HomeComponent : ScaffoldComponent(), KoinComponent {
                     val occupied = remember(ui.resolved, page.ref) {
                         if (isApps) ui.resolved.occupiedOn(page.ref.appsIndex) else emptyList()
                     }
+                    val isToday = page.ref.kind == PageKind.Today
                     val isEmptyAt: (Offset) -> Boolean = { offset ->
-                        if (!isApps) true else with(density) {
+                        if (isToday) todayHits.isEmptyAt(offset) else if (!isApps) true else with(density) {
                             isEmptyAtPage(
                                 offset = offset,
                                 pageSize = pageSize,
@@ -302,6 +305,7 @@ internal class HomeComponent : ScaffoldComponent(), KoinComponent {
                     val pageModifier = Modifier
                         .fillMaxSize()
                         .onSizeChanged { pageSize = it }
+                        .then(if (isToday) Modifier.onPlaced { todayHits.page = it } else Modifier)
                         .homeEmptySpaceGestures(
                             isEmptyAt = isEmptyAt,
                             onLongPress = edit::enter,
@@ -310,7 +314,9 @@ internal class HomeComponent : ScaffoldComponent(), KoinComponent {
                         )
                         .padding(padding)
                     when (page.ref.kind) {
-                        PageKind.Today -> TodayPage(todayScroll, edit.active, pageModifier)
+                        PageKind.Today -> CompositionLocalProvider(LocalTodayHits provides todayHits) {
+                            TodayPage(todayScroll, edit.active, pageModifier)
+                        }
                         PageKind.Apps -> AppsGridPage(page.ref.appsIndex, ui.resolved, edit.active, pageModifier)
                         PageKind.Agents -> AgentsPageHost(agentsListState, pageModifier)
                         PageKind.Artifacts -> ArtifactsPageHost(
