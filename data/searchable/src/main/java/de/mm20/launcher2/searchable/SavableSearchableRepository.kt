@@ -402,7 +402,7 @@ internal class SavableSearchableRepositoryImpl(
     }
 
     private suspend fun fromDatabaseEntity(entity: SavedSearchableEntity): SavedSearchable {
-        val deserializer: SearchableDeserializer? = try {
+        val deserializer: SearchableDeserializer? = if (entity.type in RemovedTypes) null else try {
             get(named(entity.type))
         } catch (e: NoDefinitionFoundException) {
             CrashReporter.logException(e)
@@ -536,5 +536,12 @@ internal class SavableSearchableRepositoryImpl(
         private const val WEIGHT_FACTOR_LOW = 0.01
         private const val WEIGHT_FACTOR_MEDIUM = 0.03
         private const val WEIGHT_FACTOR_HIGH = 0.1
+
+        /**
+         * Searchable types that were removed from Agentdroid (Wikipedia, websites, places, Nextcloud
+         * and ownCloud files). Rows of these types may still exist in the database; they are skipped
+         * (and cleaned up) instead of being reported as errors.
+         */
+        private val RemovedTypes = setOf("wikipedia", "web", "osm", "plugin.location", "nextcloud", "owncloud")
     }
 }

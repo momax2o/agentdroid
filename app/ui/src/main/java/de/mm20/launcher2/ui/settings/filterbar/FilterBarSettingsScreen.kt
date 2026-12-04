@@ -70,7 +70,7 @@ fun FilterBarSettingsScreen() {
 
     val disabledItems by remember {
         derivedStateOf {
-            KeyboardFilterBarItem.entries.filter { enabledItems?.contains(it) == false }
+            KeyboardFilterBarItem.supportedEntries.filter { enabledItems?.contains(it) == false }
         }
     }
 
@@ -136,7 +136,7 @@ fun FilterBarSettingsScreen() {
                     )
                 }
             }
-            for (i in 0 until KeyboardFilterBarItem.entries.size) {
+            for (i in 0 until KeyboardFilterBarItem.supportedEntries.size) {
                 val item = enabledItems!!.getOrNull(i) ?: disabledItems[i - enabledItems!!.size]
                 val prevItem = enabledItems!!.getOrNull(i - 1)
                     ?: disabledItems.getOrNull(i - enabledItems!!.size - 1)

@@ -191,9 +191,6 @@ data class LauncherSettingsData internal constructor(
         KeyboardFilterBarItem.Events,
         KeyboardFilterBarItem.Contacts,
         KeyboardFilterBarItem.Files,
-        KeyboardFilterBarItem.Articles,
-        KeyboardFilterBarItem.Websites,
-        KeyboardFilterBarItem.Places,
         KeyboardFilterBarItem.Tools,
         KeyboardFilterBarItem.HiddenResults,
     ),
@@ -448,6 +445,8 @@ data class ProviderSettings(
 enum class KeyboardFilterBarItem {
     @SerialName("online") OnlineResults,
     @SerialName("apps") Apps,
+    // Websites, Articles and Places were removed from Agentdroid. The constants are kept only so that
+    // previously stored filter bar lists still decode; they are filtered out via [supportedEntries].
     @SerialName("websites") Websites,
     @SerialName("articles") Articles,
     @SerialName("places") Places,
@@ -457,6 +456,14 @@ enum class KeyboardFilterBarItem {
     @SerialName("events") Events,
     @SerialName("tools") Tools,
     @SerialName("hidden") HiddenResults,
+    ;
+
+    companion object {
+        private val removed = setOf(Websites, Articles, Places)
+
+        /** All items that can actually be used in the filter bar. */
+        val supportedEntries: List<KeyboardFilterBarItem> = entries.filterNot { it in removed }
+    }
 }
 
 @Serializable

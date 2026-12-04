@@ -101,7 +101,6 @@ dependencies {
 
     implementation(libs.koin.android)
 
-    implementation(project(":services:accounts"))
     implementation(project(":data:applications"))
     implementation(project(":data:appshortcuts"))
     implementation(project(":core:applock"))
@@ -123,9 +122,7 @@ dependencies {
     implementation(project(":services:icons"))
     implementation(project(":core:ktx"))
     implementation(project(":services:music"))
-    implementation(project(":libs:nextcloud"))
     implementation(project(":data:notifications"))
-    implementation(project(":libs:owncloud"))
     implementation(project(":core:permissions"))
     implementation(project(":core:profiles"))
     implementation(project(":core:preferences"))
@@ -134,18 +131,14 @@ dependencies {
     implementation(project(":data:unitconverter"))
     implementation(project(":app:ui"))
     implementation(project(":data:weather"))
-    implementation(project(":data:websites"))
     implementation(project(":data:widgets"))
-    implementation(project(":data:wikipedia"))
     implementation(project(":data:database"))
     implementation(project(":data:search-actions"))
     implementation(project(":services:global-actions"))
     implementation(project(":services:widgets"))
     implementation(project(":services:favorites"))
-    implementation(project(":data:locations"))
     implementation(project(":services:plugins"))
     implementation(project(":core:devicepose"))
-    implementation(project(":services:feed"))
 
     testImplementation(libs.bundles.tests)
 

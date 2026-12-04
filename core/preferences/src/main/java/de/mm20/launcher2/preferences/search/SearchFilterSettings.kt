@@ -27,7 +27,7 @@ class SearchFilterSettings internal constructor(
     }
 
     val filterBarItems
-        get() = launcherDataStore.data.map { it.searchFilterBarItems.distinct() }
+        get() = launcherDataStore.data.map { it.searchFilterBarItems.distinct().filter { item -> item in KeyboardFilterBarItem.supportedEntries } }
 
     fun setFilterBarItems(items: List<KeyboardFilterBarItem>) {
         launcherDataStore.update {
