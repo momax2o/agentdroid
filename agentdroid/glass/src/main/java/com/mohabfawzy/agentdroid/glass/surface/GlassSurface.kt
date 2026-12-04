@@ -34,6 +34,7 @@ fun Modifier.glassSurface(
     colors: GlassColors,
     shadow: Boolean = true,
     alpha: () -> Float = FullAlpha,
+    underlay: Color? = null,
 ): Modifier {
     val base = if (shadow) {
         // The mockup's 0 8px 20px -8px rgba(0,0,0,.6), scaled by 1.6 for dp.
@@ -57,6 +58,7 @@ fun Modifier.glassSurface(
         outline = colors.glassOutline,
         highlight = colors.glassHighlight,
         alpha = alpha,
+        underlay = underlay,
     )
 }
 
@@ -77,6 +79,7 @@ internal fun Modifier.drawFace(
     outline: Color?,
     highlight: Color,
     alpha: () -> Float = FullAlpha,
+    underlay: Color? = null,
 ): Modifier = drawWithCache {
     val shapeOutline = shape.createOutline(size, layoutDirection, this)
     val clip = shapeOutline.toPath()
@@ -87,6 +90,7 @@ internal fun Modifier.drawFace(
     onDrawBehind {
         val a = alpha().coerceIn(0f, 1f)
         if (a == 0f) return@onDrawBehind
+        if (underlay != null) drawOutline(shapeOutline, underlay, alpha = a)
         drawOutline(shapeOutline, brush, alpha = a)
         clipPath(clip) {
             if (outline != null) drawOutline(shapeOutline, outline, alpha = a, style = stroke)

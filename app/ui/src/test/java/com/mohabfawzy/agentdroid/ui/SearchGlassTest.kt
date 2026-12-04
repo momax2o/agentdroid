@@ -4,6 +4,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,6 +32,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import de.mm20.launcher2.preferences.SearchBarStyle
 import de.mm20.launcher2.ui.component.LauncherCard
 import de.mm20.launcher2.ui.component.SearchBar
@@ -195,6 +200,102 @@ class SearchGlassTest {
         assertEquals("a circle leaves the corner empty", 0f, c[1, 1].red, 0.005f)
         assertTrue("and fills the middle", c[c.width / 2, c.height / 2].red > 0.03f)
     }
+    @Test
+    fun actionChipsAreNotClippedByTheCardCorners() {
+        rule.setContent {
+            LauncherTheme {
+                Box(Modifier.background(Color.Black).width(360.dp).testTag("host")) {
+                    SearchBar(
+                        modifier = Modifier.testTag("bar"),
+                        style = SearchBarStyle.Solid,
+                        level = SearchBarLevel.Active,
+                        value = "x",
+                        onValueChange = {},
+                        reverse = true,
+                        actions = {
+                            // Shaped like SearchBarActions: 48dp row, 8dp inset, 32dp chips with 4dp margin.
+                            androidx.compose.foundation.layout.Row(
+                                Modifier
+                                    .height(48.dp)
+                                    .padding(top = 8.dp)
+                                    .padding(start = 8.dp),
+                            ) {
+                                Box(
+                                    Modifier
+                                        .padding(4.dp)
+                                        .size(width = 96.dp, height = 32.dp)
+                                        .background(Color.Red)
+                                        .testTag("chip")
+                                )
+                            }
+                        },
+                    )
+                }
+            }
+        }
+        val card = rule.onNodeWithTag("bar").getBoundsInRoot()
+        assertTrue("card must have grown past the 56dp pill (${card.height})", card.height.value > 60f)
+        // A clipped chip shows the host's background instead of its own red at that corner.
+        val pixels = rule.onNodeWithTag("host").captureToImage().toPixelMap()
+        val chip = rule.onNodeWithTag("chip").getBoundsInRoot()
+        val d = rule.density
+        val l = with(d) { chip.left.roundToPx() } + 2
+        val r = with(d) { chip.right.roundToPx() } - 3
+        val t = with(d) { chip.top.roundToPx() } + 2
+        val b = with(d) { chip.bottom.roundToPx() } - 3
+        for ((x, y) in listOf(l to t, r to t, l to b, r to b)) {
+            val c = pixels[x, y]
+            assertTrue("chip corner ($x, $y) is clipped: $c", c.red > 0.9f && c.green < 0.2f)
+        }
+    }
+
+    @Test
+    fun tapOnEmptyCardAreaDoesNotReachTheSiblingBehind() {
+        var behind = 0
+        rule.setContent {
+            LauncherTheme {
+                Box(Modifier.size(120.dp)) {
+                    Box(Modifier.size(120.dp).clickable { behind++ })
+                    LauncherCard(Modifier.size(120.dp).testTag("card")) {}
+                }
+            }
+        }
+        rule.onNodeWithTag("card").performClick()
+        rule.waitForIdle()
+        assertEquals("the card must swallow the tap", 0, behind)
+    }
+
+    @Test
+    fun overlayCardIsOpaqueOverABrightBackground() {
+        fun probe(overlay: Boolean): Color {
+            val tag = if (overlay) "o" else "n"
+            rule.setContent {
+                LauncherTheme {
+                    Box(Modifier.background(Color.White).testTag(tag)) {
+                        LauncherCard(Modifier.size(80.dp), overlay = overlay) {}
+                    }
+                }
+            }
+            val p = rule.onNodeWithTag(tag).captureToImage().toPixelMap()
+            return p[p.width / 2, p.height / 2]
+        }
+        val dark = probe(true)
+        assertTrue("overlay must be dark, was $dark", dark.red < 0.2f)
+    }
+
+    @Test
+    fun normalCardStaysSeeThroughOverABrightBackground() {
+        rule.setContent {
+            LauncherTheme {
+                Box(Modifier.background(Color.White).testTag("n")) {
+                    LauncherCard(Modifier.size(80.dp)) {}
+                }
+            }
+        }
+        val p = rule.onNodeWithTag("n").captureToImage().toPixelMap()
+        assertTrue("normal card shows the background (${p[40, 40]})", p[p.width / 2, p.height / 2].red > 0.5f)
+    }
+
 
     /** Renders [card] on black and returns the centre pixel of its host. */
     private fun centre(tag: String, card: @Composable () -> Unit): Color {

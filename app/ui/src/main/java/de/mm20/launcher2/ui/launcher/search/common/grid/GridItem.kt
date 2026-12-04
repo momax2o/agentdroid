@@ -259,6 +259,7 @@ fun ItemPopup(origin: IntRect, searchable: Searchable, onDismissRequest: () -> U
             LauncherCard(
                 elevation = 8.dp * p,
                 backgroundOpacity = MaterialTheme.transparency.elevatedSurface,
+                overlay = true,
                 modifier = Modifier
                     .placeOverlay(
                         origin.translate(

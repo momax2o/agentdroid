@@ -14,6 +14,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mohabfawzy.agentdroid.glass.surface.glassSurface
@@ -28,6 +31,8 @@ import de.mm20.launcher2.ui.theme.transparency.transparency
  * - [backgroundOpacity] scales the glass and draws nothing at 0, so widgets with
  *   their background turned off stay clear.
  * - [color] only matters when it is specified: then it replaces the glass.
+ * - [overlay] puts an opaque sheet-coloured fill under the glass, for cards that float over
+ *   other content (popups, the raised search bar).
  * - [elevation] is kept for the signature; Glass has no tonal elevation.
  *
  * For an opacity that animates, use the overload that takes a lambda: it is
@@ -40,6 +45,7 @@ fun LauncherCard(
     backgroundOpacity: Float = MaterialTheme.transparency.surface,
     shape: Shape = GlassTheme.shapes.card,
     color: Color = Color.Unspecified,
+    overlay: Boolean = false,
     content: @Composable () -> Unit = {}
 ) {
     LauncherCard(
@@ -48,6 +54,7 @@ fun LauncherCard(
         shadow = backgroundOpacity == 1f,
         shape = shape,
         color = color,
+        overlay = overlay,
         content = content,
     )
 }
@@ -63,18 +70,26 @@ fun LauncherCard(
     shadow: Boolean,
     shape: Shape = GlassTheme.shapes.card,
     color: Color = Color.Unspecified,
+    overlay: Boolean = false,
     content: @Composable () -> Unit = {}
 ) {
     val colors = GlassTheme.colors
     val opacity by rememberUpdatedState(backgroundOpacity)
     // One modifier instance per (shape, colours, shadow): an animated opacity
     // changes only what `alpha` returns while drawing.
-    val glass = remember(shape, colors, shadow) {
-        Modifier.glassSurface(shape, colors, shadow = shadow, alpha = { opacity().coerceIn(0f, 1f) })
+    val glass = remember(shape, colors, shadow, overlay) {
+        Modifier.glassSurface(
+            shape, colors, shadow = shadow, alpha = { opacity().coerceIn(0f, 1f) },
+            underlay = if (overlay) colors.sheetBottom.copy(alpha = 1f) else null,
+        )
     }
     val face = if (color.isSpecified) Modifier.background(color, shape) else glass
     Box(
-        modifier = modifier.then(face).clip(shape),
+        modifier = modifier
+            .then(face)
+            .clip(shape)
+            .semantics { isTraversalGroup = true }
+            .pointerInput(Unit) {},
         propagateMinConstraints = true,
     ) {
         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {

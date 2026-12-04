@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActionScope
 import androidx.compose.foundation.text.KeyboardActions
@@ -117,7 +118,9 @@ fun SearchBar(
         modifier = modifier.graphicsLayer { alpha = opacity.value },
         backgroundOpacity = { backgroundOpacity.value },
         shadow = opacityFor(level) == 1f,
-        shape = GlassTheme.shapes.pill,
+        // A full pill at the 56dp resting height; 28dp corners when actions grow the card.
+        shape = RoundedCornerShape(28.dp),
+        overlay = true,
     ) {
         CompositionLocalProvider(
             LocalContentColor provides contentColor
