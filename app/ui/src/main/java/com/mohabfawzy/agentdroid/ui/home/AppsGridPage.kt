@@ -171,7 +171,8 @@ private fun homeCells(editMode: Boolean) = AppsGridCells(
  * - **Dragging (Task 7):** with a `LocalHomeDrag`, in edit mode every app, folder and stack is
  *   a drag source (a long press lifts it), and the grid registers as page [page]'s drop target.
  *   A folder then has a guard too, whose tap opens it as its own tap did; it keeps its
- *   semantics. A stack takes the long press wherever its own content leaves the touch alone.
+ *   semantics. A stack gets the gesture through `LocalStackDragGesture`: an overlay over its
+ *   widgets takes the long press, so neither the widgets nor the stack's pager can take it over.
  * - **Unresolved apps** are not in `resolved.grid`; they draw nothing and their cell stays
  *   taken (see [isEmptyAt] with `resolved.occupiedOn(page)`).
  * - **Stacks** fill the width of their block; entries held by an undo offer are not drawn.
@@ -254,8 +255,11 @@ internal fun AppsGridContent(
                         if (handle == null) {
                             cells.stack(item.stackId, Modifier.fillMaxWidth())
                         } else {
-                            Box(Modifier.fillMaxWidth().then(handle.container).then(handle.gesture)) {
-                                cells.stack(item.stackId, Modifier.fillMaxWidth())
+                            // The stack lays its own overlay over its widgets, wearing the gesture.
+                            Box(Modifier.fillMaxWidth().then(handle.container)) {
+                                CompositionLocalProvider(LocalStackDragGesture provides handle.gesture) {
+                                    cells.stack(item.stackId, Modifier.fillMaxWidth())
+                                }
                             }
                         }
                     }

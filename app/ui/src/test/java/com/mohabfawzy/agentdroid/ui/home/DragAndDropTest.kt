@@ -1,6 +1,20 @@
 package com.mohabfawzy.agentdroid.ui.home
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.test.click
+import com.mohabfawzy.agentdroid.data.PageKind
+import com.mohabfawzy.agentdroid.data.PageRef
+import com.mohabfawzy.agentdroid.home.layout.EdgeFlip
+import com.mohabfawzy.agentdroid.home.layout.ResolvedHome
+import de.mm20.launcher2.widgets.MusicWidget
+import de.mm20.launcher2.widgets.WeatherWidget
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
@@ -10,6 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
@@ -121,7 +136,23 @@ class DragAndDropTest {
         folderPreview = { Box(Modifier.size(10.dp)) },
     )
 
-    private fun show(editing: Boolean) {
+    private fun show(editing: Boolean) = showWith(editing) { resolved ->
+        AppsGridContent(
+            page = 0,
+            resolved = resolved,
+            editMode = editing,
+            cells = cells,
+            modifier = Modifier.fillMaxSize(),
+            folderSheet = { _, _, _ -> },
+        )
+    }
+
+    /** Home's edit mode around [pager], with the drag state, undo toast and hidden keys of a real Home. */
+    private fun showWith(
+        editing: Boolean,
+        onFlip: (Int) -> Unit = {},
+        pager: @Composable (ResolvedHome<Application>) -> Unit,
+    ) {
         rule.setContent {
             val pending by queue.current.collectAsState()
             val hidden = pending?.hiddenKeys ?: emptySet()
@@ -131,6 +162,7 @@ class DragAndDropTest {
                 hidden = hidden,
                 updateLayout = { transform -> layout = transform(layout) },
                 removal = removal,
+                onFlip = onFlip,
             )
             CompositionLocalProvider(LocalHiddenKeys provides hidden, LocalHomeDrag provides drag) {
                 GlassTheme(reduceMotion = true) {
@@ -145,14 +177,7 @@ class DragAndDropTest {
                             onSettings = {},
                             drag = drag,
                         ) {
-                            AppsGridContent(
-                                page = 0,
-                                resolved = resolved,
-                                editMode = editing,
-                                cells = cells,
-                                modifier = Modifier.fillMaxSize(),
-                                folderSheet = { _, _, _ -> },
-                            )
+                            pager(resolved)
                         }
                         UndoHost(bottomClearance = 0.dp, queue = queue, now = { clock })
                     }
@@ -239,5 +264,168 @@ class DragAndDropTest {
 
         assertEquals(start, layout)
         assertEquals(null, queue.current.value)
+    }
+
+    /**
+     * I1: three Your apps pages. Holding at the pager's right edge flips once per hold; two
+     * flips carry Maps from page 0 to page 2 (its own page is then two pages away) and it lands
+     * in the cell it is let go over.
+     */
+    @Test
+    fun edgeFlipsCarryAnAppTwoPages() {
+        val pages = (0..2).map { HomePage(PageRef(PageKind.Apps, it), "Your apps ${it + 1}") }
+        lateinit var controller: HomePagerController
+        lateinit var scope: CoroutineScope
+        showWith(
+            editing = true,
+            onFlip = { direction ->
+                val target = controller.pagerState.currentPage + direction
+                if (target in pages.indices) scope.launch { controller.pagerState.scrollToPage(target) }
+            },
+        ) { resolved ->
+            scope = rememberCoroutineScope()
+            controller = rememberHomePagerController(0) { pages.size }
+            HomePagerContent(pages, controller) { page ->
+                AppsGridContent(
+                    page = page.ref.appsIndex,
+                    resolved = resolved,
+                    editMode = true,
+                    cells = cells,
+                    modifier = Modifier.fillMaxSize(),
+                    folderSheet = { _, _, _ -> },
+                )
+            }
+        }
+
+        liftAt(rule.onNodeWithContentDescription("Maps").centerInRoot())
+        assertTrue(drag.dragging)
+        val pagerBounds = drag.pager!!.boundsInRoot()
+        rule.onRoot().performTouchInput { moveTo(Offset(pagerBounds.right - 4f, pagerBounds.center.y)) }
+        rule.waitForIdle()
+        // The hold is timed by hand: the clock moves only when told to.
+        rule.mainClock.autoAdvance = false
+        rule.mainClock.advanceTimeBy(EdgeFlip.HOLD_MS + 100)
+        assertEquals(1, controller.pagerState.currentPage)
+        rule.mainClock.advanceTimeBy(EdgeFlip.HOLD_MS)
+        assertEquals(2, controller.pagerState.currentPage)
+        rule.mainClock.advanceTimeBy(100)
+        assertTrue("the drag survives its page leaving the pager's window", drag.dragging)
+        rule.mainClock.autoAdvance = true
+
+        val grid = drag.grids.getValue(2).boundsInRoot()
+        dropAt(Offset(grid.left + grid.width * 2.5f / 4, grid.top + grid.height * 1.5f / 6))
+        assertFalse(drag.dragging)
+        assertEquals(GridEntry("maps", 2, 2, 1, item = HomeItem.App("app://maps")), layout.grid.first { it.id == "maps" })
+    }
+
+    private var menus = 0
+    private val weather = WeatherWidget(UUID.randomUUID())
+    private val music = MusicWidget(UUID.randomUUID())
+
+    /** A two-widget stack drawn by the real [WidgetStackContent] (its own HorizontalPager inside). */
+    private val stackCells = AppsGridCells(
+        app = { app -> Box(Modifier.size(40.dp).testTag("cell_${app.key}")) },
+        stack = { _, modifier ->
+            WidgetStackContent(
+                widgets = listOf(weather, music),
+                editMode = true,
+                modifier = modifier,
+                onOpenMenu = { menus++ },
+            ) { widget ->
+                // Like a hosted AppWidget view, the widget takes every touch that reaches it.
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(60.dp)
+                        .testTag("widget_${widget.id}")
+                        .pointerInput(Unit) {
+                            awaitPointerEventScope {
+                                while (true) awaitPointerEvent().changes.forEach { it.consume() }
+                            }
+                        },
+                )
+            }
+        },
+        folderPreview = { Box(Modifier.size(10.dp)) },
+    )
+
+    private val stackLayout = HomeLayout(
+        grid = listOf(GridEntry("stack", 0, 0, 0, spanX = 4, spanY = 2, item = HomeItem.Stack("s1"))),
+        seeded = true,
+    )
+
+    private fun showStack() {
+        layout = stackLayout
+        showWith(editing = true) { resolved ->
+            AppsGridContent(
+                page = 0,
+                resolved = resolved,
+                editMode = true,
+                cells = stackCells,
+                modifier = Modifier.fillMaxSize(),
+                folderSheet = { _, _, _ -> },
+            )
+        }
+    }
+
+    /** I2: a long press on the stack's widgets lifts it; its own pager never takes the drag. */
+    @Test
+    fun dragStackToFreeRowsMovesIt() {
+        showStack()
+        val body = rule.onNodeWithTag(StackPagerTag).centerInRoot()
+
+        liftAt(body)
+        assertTrue("the long press lifted the stack", drag.dragging)
+        // Sideways first, well past touch slop: the stack's pager must not take it over.
+        rule.onRoot().performTouchInput {
+            moveBy(Offset(80f, 0f))
+            moveBy(Offset(-80f, 0f))
+        }
+        rule.waitForIdle()
+        assertTrue("the stack's pager did not end the drag", drag.dragging)
+
+        val rowHeight = drag.grids.getValue(0).boundsInRoot().height / 6
+        dropAt(body + Offset(0f, 3 * rowHeight))
+        assertFalse(drag.dragging)
+        assertEquals(stackLayout.grid.single().copy(y = 3), layout.grid.single())
+    }
+
+    /** I2: in edit mode the ⋯ button stays above the overlay; a tap on the widgets does nothing. */
+    @Test
+    fun stackOptionsButtonStillOpensMenuInEditMode() {
+        showStack()
+        rule.onNodeWithTag(StackPagerTag).performTouchInput { click() }
+        rule.waitForIdle()
+        assertEquals(0, menus)
+        assertFalse(drag.dragging)
+
+        rule.onNodeWithTag(StackOptionsButtonTag).performTouchInput { click() }
+        rule.waitForIdle()
+        assertEquals(1, menus)
+        assertEquals(stackLayout, layout)
+    }
+
+    /** Edit mode ending mid-drag ends the drag: the item snaps back and nothing is written. */
+    @Test
+    fun editModeEndingCancelsDrag() {
+        var editing by mutableStateOf(true)
+        showWith(editing = true) { resolved ->
+            AppsGridContent(
+                page = 0,
+                resolved = resolved,
+                editMode = editing,
+                cells = cells,
+                modifier = Modifier.fillMaxSize(),
+                folderSheet = { _, _, _ -> },
+            )
+        }
+        liftAt(rule.onNodeWithContentDescription("Maps").centerInRoot())
+        assertTrue(drag.dragging)
+
+        editing = false
+        rule.waitForIdle()
+        assertFalse(drag.dragging)
+        dropAt(rule.onNodeWithTag("cell_app://mail").centerInRoot())
+        assertEquals(start, layout)
     }
 }

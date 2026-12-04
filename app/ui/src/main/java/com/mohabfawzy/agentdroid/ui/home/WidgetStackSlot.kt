@@ -24,6 +24,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -77,6 +78,15 @@ const val StackPagerTag = "stack_pager"
 
 /** Test tag of the edit-mode "⋯" button. */
 const val StackOptionsButtonTag = "stack_options"
+
+/** Test tag of the edit-mode overlay over a stack's widgets. */
+const val StackDragOverlayTag = "stack_drag_overlay"
+
+/**
+ * The drag gesture of the stack being composed, set by a Your apps grid in edit mode (Task 7).
+ * With it, [WidgetStackContent] in edit mode covers its widgets with an overlay that wears it.
+ */
+internal val LocalStackDragGesture = staticCompositionLocalOf<Modifier?> { null }
 
 /**
  * The widget stack [stackId] (R18): a Glass card holding one upstream widget at a
@@ -190,6 +200,10 @@ fun WidgetStackSlot(stackId: String, editMode: Boolean, placement: StackPlacemen
  * - **TalkBack:** reads "Widget 2 of 3: Media", with Next widget, Previous widget
  *   and Stack options as custom actions.
  * - In edit mode a 48dp options button sits at the card's top end.
+ * - **Dragging (Task 7):** in edit mode with a `LocalStackDragGesture`, an overlay covers the
+ *   widgets and wears that gesture: a long press lifts the stack, and the widgets (and the
+ *   stack's own pager) take no touches, so none of them can take the drag over. A tap on the
+ *   overlay does nothing. The options button and the dots stay outside it.
  *
  * [onCurrentChange] reports the widget on show (null never; the stack is gone then).
  */
@@ -264,30 +278,37 @@ fun WidgetStackContent(
                     )
                 }
             }
-            if (stacked) {
-                HorizontalPager(
-                    state = pager,
-                    modifier = Modifier
-                        .testTag(StackPagerTag)
-                        .fillMaxWidth()
-                        .layout { measurable, constraints ->
-                            val height = tallest.intValue.coerceIn(constraints.minHeight, constraints.maxHeight)
-                            val placeable = measurable.measure(constraints.copy(minHeight = height))
-                            layout(placeable.width, placeable.height) { placeable.place(0, 0) }
-                        },
-                    beyondViewportPageCount = count - 1,
-                    key = { visibleNow[it].id },
-                ) { page ->
-                    Box(
-                        Modifier
-                            .onSizeChanged { size ->
-                                if (size.height > tallest.intValue) tallest.intValue = size.height
-                            }
-                            .padding(cardPadding),
-                    ) { content(visibleNow[page]) }
+            val dragGesture = LocalStackDragGesture.current?.takeIf { editMode }
+            // The widgets, and in edit mode while dragging is on, the overlay over them.
+            Box {
+                if (stacked) {
+                    HorizontalPager(
+                        state = pager,
+                        modifier = Modifier
+                            .testTag(StackPagerTag)
+                            .fillMaxWidth()
+                            .layout { measurable, constraints ->
+                                val height = tallest.intValue.coerceIn(constraints.minHeight, constraints.maxHeight)
+                                val placeable = measurable.measure(constraints.copy(minHeight = height))
+                                layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                            },
+                        beyondViewportPageCount = count - 1,
+                        key = { visibleNow[it].id },
+                    ) { page ->
+                        Box(
+                            Modifier
+                                .onSizeChanged { size ->
+                                    if (size.height > tallest.intValue) tallest.intValue = size.height
+                                }
+                                .padding(cardPadding),
+                        ) { content(visibleNow[page]) }
+                    }
+                } else {
+                    Box(Modifier.testTag(StackPagerTag).padding(cardPadding)) { content(currentWidget) }
                 }
-            } else {
-                Box(Modifier.testTag(StackPagerTag).padding(cardPadding)) { content(currentWidget) }
+                if (dragGesture != null) {
+                    Box(Modifier.matchParentSize().testTag(StackDragOverlayTag).then(dragGesture))
+                }
             }
         }
         var dragged by remember { mutableFloatStateOf(0f) }

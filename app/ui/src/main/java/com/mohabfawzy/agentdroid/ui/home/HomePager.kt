@@ -42,6 +42,7 @@ import com.mohabfawzy.agentdroid.data.PageKind
 import com.mohabfawzy.agentdroid.glass.controls.GlassIconButton
 import com.mohabfawzy.agentdroid.glass.controls.PageDots
 import com.mohabfawzy.agentdroid.glass.icons.GlassIcons
+import com.mohabfawzy.agentdroid.ui.home.edit.LocalHomeDrag
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import com.mohabfawzy.agentdroid.home.R as HomeR
@@ -84,6 +85,9 @@ fun rememberHomePagerController(initialPage: Int, pageCount: () -> Int): HomePag
  * The pager itself: one page per [pages] entry, keyed by the page's String key
  * (F10: keys must survive state saving), with the neighbours kept composed.
  * The page order follows [LocalLayoutDirection], so right-to-left mirrors it.
+ *
+ * While an item is dragged (`LocalHomeDrag`) every page is kept composed: the drag's gesture
+ * lives on the item's own page, so that page must outlive any number of edge flips (Task 7).
  */
 @Composable
 fun HomePagerContent(
@@ -92,10 +96,11 @@ fun HomePagerContent(
     modifier: Modifier = Modifier,
     pageContent: @Composable (page: HomePage) -> Unit,
 ) {
+    val dragging = LocalHomeDrag.current?.dragging == true
     HorizontalPager(
         state = controller.pagerState,
         modifier = modifier.fillMaxSize(),
-        beyondViewportPageCount = 1,
+        beyondViewportPageCount = if (dragging) (pages.size - 1).coerceAtLeast(1) else 1,
         key = { pages[it].ref.key },
     ) { index ->
         pageContent(pages[index])

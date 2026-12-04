@@ -321,8 +321,9 @@ private suspend fun remove(source: DragSource, resolved: ResolvedHome<Applicatio
 /**
  * What a draggable item wears: [container] on the item itself (its place, its drawing recorded
  * into a layer for the [DragLayer], its fade while lifted) and [gesture] on whatever takes its
- * touch (an edit-mode guard's overlay, or the item itself). The overlay must cover the item
- * from its top left corner, so the two share one coordinate space.
+ * touch (an edit-mode guard's overlay, or a stack's overlay over its widgets). The gesture may
+ * sit anywhere inside the item: it keeps its own coordinates, and the point held is turned into
+ * the item's space at the lift.
  */
 @Stable
 internal class DragHandle(val container: Modifier, val gesture: Modifier)
@@ -343,6 +344,7 @@ internal fun rememberDragHandle(state: HomeDragState, source: DragSource, origin
     }
     return remember(state, layer, haptics) {
         var coords: LayoutCoordinates? = null
+        var touchCoords: LayoutCoordinates? = null
         DragHandle(
             container = Modifier
                 .onPlaced { coords = it }
@@ -351,22 +353,26 @@ internal fun rememberDragHandle(state: HomeDragState, source: DragSource, origin
                     layer.record { this@drawWithContent.drawContent() }
                     drawLayer(layer)
                 },
-            gesture = Modifier.pointerInput(state, layer) {
-                detectDragGesturesAfterLongPress(
-                    onDragStart = { grab ->
-                        val at = coords ?: return@detectDragGesturesAfterLongPress
-                        if (state.lift(currentSource, layer, at, grab, currentOrigin)) {
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        }
-                    },
-                    onDragEnd = { state.drop(layer) },
-                    onDragCancel = { state.cancel(layer) },
-                    onDrag = { change, _ ->
-                        change.consume()
-                        coords?.let { state.dragTo(layer, it, change.position) }
-                    },
-                )
-            },
+            gesture = Modifier
+                .onPlaced { touchCoords = it }
+                .pointerInput(state, layer) {
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = { grab ->
+                            val item = coords?.takeIf { it.isAttached } ?: return@detectDragGesturesAfterLongPress
+                            val touch = touchCoords?.takeIf { it.isAttached } ?: return@detectDragGesturesAfterLongPress
+                            val held = item.localPositionOf(touch, grab)
+                            if (state.lift(currentSource, layer, item, held, currentOrigin)) {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            }
+                        },
+                        onDragEnd = { state.drop(layer) },
+                        onDragCancel = { state.cancel(layer) },
+                        onDrag = { change, _ ->
+                            change.consume()
+                            touchCoords?.let { state.dragTo(layer, it, change.position) }
+                        },
+                    )
+                },
         )
     }
 }
