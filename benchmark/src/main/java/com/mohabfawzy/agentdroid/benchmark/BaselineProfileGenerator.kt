@@ -21,12 +21,12 @@ class BaselineProfileGenerator {
         startLauncher()
         device.waitForIdle()
 
-        // Open the drawer (fails if it did not open) and scroll.
+        // Open the app list by tapping the search bar (fails if it did not open) and scroll.
         openDrawer()
         flingList()
         flingList()
 
-        // Type "a" into search (fails if the field is missing), then close.
+        // Type "a" into the already focused search field, then close.
         val search = findSearchField()
         search.click()
         search.text = "a"

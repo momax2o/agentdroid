@@ -24,24 +24,39 @@ internal fun MacrobenchmarkScope.startLauncher(pkg: String = packageName) {
 }
 
 private const val SEARCH_FIELD_CLASS = "android.widget.EditText"
+private const val MIN_LIST_ITEMS = 5
 
 /**
- * Swipes up from near the bottom edge to open the drawer / search sheet, and fails loudly if the
- * search field (shown by the open sheet) does not appear, instead of measuring an idle screen.
+ * Opens the app list by tapping the search bar, which opens the search sheet with all apps. This does
+ * not depend on the swipe-up gesture setting (default on a fresh install is the widgets page).
+ *
+ * Fails loudly unless the sheet is really open: the search field must be focused (it is on screen but
+ * unfocused on the home screen), and a scrollable list with at least [MIN_LIST_ITEMS] children must show.
+ *
+ * Plan 3 replaces this home screen, so these selectors will be redone then.
  */
 internal fun MacrobenchmarkScope.openDrawer() {
-    val w = device.displayWidth
-    val h = device.displayHeight
-    device.swipe(w / 2, (h * 0.85f).toInt(), w / 2, (h * 0.25f).toInt(), 25)
-    check(device.wait(Until.hasObject(By.pkg(packageName).clazz(SEARCH_FIELD_CLASS)), 3_000)) {
-        "Drawer did not open: no search field found in $packageName after the swipe-up"
+    findSearchField().click()
+    check(device.wait(Until.hasObject(By.pkg(packageName).clazz(SEARCH_FIELD_CLASS).focused(true)), 3_000)) {
+        "Search sheet did not open: the search field in $packageName never got focus after the tap"
     }
+    check(device.wait(Until.hasObject(By.pkg(packageName).scrollable(true)), 3_000)) {
+        "Search sheet did not show a scrollable app list in $packageName"
+    }
+    val list = checkNotNull(device.findObject(By.pkg(packageName).scrollable(true))) {
+        "App list vanished in $packageName"
+    }
+    check(list.childCount >= MIN_LIST_ITEMS) {
+        "App list has only ${list.childCount} items (expected at least $MIN_LIST_ITEMS)"
+    }
+    device.waitForIdle()
 }
 
+/** Flings the list upward. Starts above the keyboard, which the focused search field opens. */
 internal fun MacrobenchmarkScope.flingList() {
     val w = device.displayWidth
     val h = device.displayHeight
-    device.swipe(w / 2, (h * 0.8f).toInt(), w / 2, (h * 0.2f).toInt(), 12)
+    device.swipe(w / 2, (h * 0.5f).toInt(), w / 2, (h * 0.15f).toInt(), 8)
     device.waitForIdle()
 }
 
