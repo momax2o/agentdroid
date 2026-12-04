@@ -28,6 +28,9 @@ sealed interface ParsedTool {
  * Fields the schema does not list are ignored: rows are drawn from the known fields only.
  */
 object ToolInputs {
+    /** Longest text accepted in any field; longer is Invalid, so a row can always be shown and sent. */
+    internal const val MAX_TEXT = 4000
+
     private val timeRegex = Regex(ToolCatalog.TIME_PATTERN)
 
     fun parse(use: ToolUse): ParsedTool {
@@ -88,7 +91,7 @@ object ToolInputs {
     private fun required(input: JsonObject, key: String): String? {
         val p = input[key] as? JsonPrimitive ?: return null
         if (p is JsonNull || !p.isString) return null
-        return p.content.takeIf { it.isNotBlank() }
+        return p.content.takeIf { it.isNotBlank() && it.length <= MAX_TEXT }
     }
 
     /** Wraps an optional string so "absent or blank" (value null) differs from "wrong type" (null result). */
@@ -99,6 +102,7 @@ object ToolInputs {
         if (e is JsonNull) return Opt(null)
         val p = e as? JsonPrimitive ?: return null
         if (!p.isString) return null
+        if (p.content.length > MAX_TEXT) return null
         return Opt(p.content.takeIf { it.isNotBlank() })
     }
 

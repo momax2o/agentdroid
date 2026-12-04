@@ -76,7 +76,7 @@ class ToolResultsTest {
     fun severalNumbersAndNoCountryCodeNameTheProblem() {
         val nums = PlanStep.Unresolved("t", "send_message", UnresolvedReason.SeveralNumbers, "Sara", listOf("+201001234567", "+201111111111"))
         assertEquals(
-            "Not run: Sara has several phone numbers: +201001234567, +201111111111. Ask the owner which one.",
+            "Not run: Sara has 2 phone numbers. Ask the owner which one.",
             content(toolResult(PlanRow(nums, false), PlanPhase.Ran)),
         )
         val cc = PlanStep.Unresolved("t", "send_message", UnresolvedReason.NoCountryCode, "Sara")
@@ -84,6 +84,29 @@ class ToolResultsTest {
             "Not run: Sara's number needs a country code to use WhatsApp.",
             content(toolResult(PlanRow(cc, false), PlanPhase.Ran)),
         )
+    }
+
+    @Test
+    fun noToolResultContainsAPhoneNumber() {
+        val digits = Regex("\\d{7,}")
+        val numbers = listOf("+201001234567", "+201111111111", "01001234567")
+        UnresolvedReason.entries.forEach { reason ->
+            val options = if (reason == UnresolvedReason.SeveralNumbers) numbers else listOf("Sara Ahmed", "Sara Kamal")
+            val step = PlanStep.Unresolved("t", "send_message", reason, "Sara", options)
+            assertFalse(reason.name, digits.containsMatchIn(content(toolResult(PlanRow(step, false), PlanPhase.Ran))))
+        }
+        val steps = listOf(
+            PlanStep.Call("a", "Sara", "+201001234567"),
+            PlanStep.Message("b", "Sara", "+201001234567", "201001234567", "hi", com.mohabfawzy.agentdroid.ai.model.MessageChannel.WhatsApp),
+        )
+        steps.forEach { step ->
+            (StepOutcome.entries.map { it } + listOf(null)).forEach { o ->
+                PlanPhase.entries.forEach { ph ->
+                    val r = toolResult(PlanRow(step, true, o), ph)
+                    assertFalse(digits.containsMatchIn(r.toString()))
+                }
+            }
+        }
     }
 
     @Test

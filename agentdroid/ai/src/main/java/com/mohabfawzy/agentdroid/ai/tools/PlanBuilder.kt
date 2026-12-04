@@ -50,10 +50,11 @@ class PlanBuilder(
 
                 MessageChannel.WhatsApp -> when {
                     whatsAppPackage() == null -> unresolved(use, UnresolvedReason.NoWhatsApp, t.displayName)
-                    !hasCountryCode(t.number) -> unresolved(use, UnresolvedReason.NoCountryCode, t.displayName)
-                    else -> PlanStep.Message(
-                        use.id, t.displayName, t.number.number, t.number.waDigits, parsed.text, MessageChannel.WhatsApp,
-                    )
+                    else -> {
+                        val digits = whatsAppDigits(t.number)
+                            ?: return unresolved(use, UnresolvedReason.NoCountryCode, t.displayName)
+                        PlanStep.Message(use.id, t.displayName, t.number.number, digits, parsed.text, MessageChannel.WhatsApp)
+                    }
                 }
             }
         }
@@ -87,7 +88,8 @@ class PlanBuilder(
      * otherwise ask. The owner is never given a silent pick between numbers.
      */
     private fun pickNumber(use: ToolUse, m: ContactMatch.One): Target {
-        val distinct = m.numbers.distinctBy { normalise(it.number) }
+        val distinct = m.numbers.groupBy { normalise(it.number) }.values
+            .map { same -> same.first().copy(isSuperPrimary = same.any { it.isSuperPrimary }) }
         val chosen = when {
             distinct.isEmpty() -> return Target.Failed(unresolved(use, UnresolvedReason.NoNumber, m.displayName))
             distinct.size == 1 -> distinct.single()
@@ -99,14 +101,19 @@ class PlanBuilder(
     }
 
     /**
-     * WhatsApp needs the country code from the number itself. A resolver that guessed digits for a
-     * local number is not trusted: the number must be written with "+" or "00".
+     * The WhatsApp digits are derived from the written number, which must start with "+" or "00": a
+     * country code is never guessed. A resolver's [ContactNumber.waDigits] is only a cross-check; if it
+     * is missing or names different digits, the row is refused so the row and the intent cannot differ.
      */
-    private fun hasCountryCode(n: ContactNumber): Boolean {
-        val digits = n.waDigits ?: return false
-        if (digits.isEmpty() || !digits.all { it in '0'..'9' }) return false
+    private fun whatsAppDigits(n: ContactNumber): String? {
         val written = normalise(n.number)
-        return written.startsWith("+") || written.startsWith("00")
+        val digits = when {
+            written.startsWith("+") -> written.removePrefix("+")
+            written.startsWith("00") -> written.removePrefix("00")
+            else -> return null
+        }
+        if (digits.isEmpty() || !digits.all { it in '0'..'9' }) return null
+        return digits.takeIf { it == n.waDigits }
     }
 
     private fun normalise(number: String) = number.filter { it.isDigit() || it == '+' }

@@ -237,6 +237,29 @@ class PlanBuilderTest {
     }
 
     @Test
+    fun mismatchedWaDigitsAreRefused() {
+        contacts["Sara"] = one(ContactNumber("+201001234567", "201111111111"))
+        assertEquals(UnresolvedReason.NoCountryCode, (build(send("whatsapp"))[0].step as PlanStep.Unresolved).reason)
+    }
+
+    @Test
+    fun whatsAppDigitsComeFromTheWrittenNumber() {
+        contacts["Sara"] = one(ContactNumber("+20 (100) 123-4567", "201001234567"))
+        assertEquals("201001234567", (build(send("whatsapp"))[0].step as PlanStep.Message).waDigits)
+    }
+
+    @Test
+    fun repeatedNumberKeepsItsSuperPrimaryFlag() {
+        val a = "+201001234567"
+        val b = "+201111111111"
+        contacts["Sara"] = one(ContactNumber(a, null), ContactNumber(b, null, true), ContactNumber(a, null, true))
+        val step = build(use("c", "call_contact", """{"contact_name":"Sara"}"""))[0].step
+        assertEquals(UnresolvedReason.SeveralNumbers, (step as PlanStep.Unresolved).reason)
+        contacts["Sara"] = one(ContactNumber(a, null), ContactNumber(b, null), ContactNumber(a, null, true))
+        assertEquals(a, (build(use("c", "call_contact", """{"contact_name":"Sara"}"""))[0].step as PlanStep.Call).number)
+    }
+
+    @Test
     fun sameNumberWrittenTwiceIsNotAQuestion() {
         contacts["Sara"] = one(ContactNumber("+20 100 123 4567", "201001234567"), ContactNumber("+201001234567", "201001234567"))
         val step = build(use("c", "call_contact", """{"contact_name":"Sara"}"""))[0].step

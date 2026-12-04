@@ -131,6 +131,17 @@ class ToolInputsTest {
     }
 
     @Test
+    fun overlongTextIsInvalid() {
+        val big = "a".repeat(4001)
+        val ok = "a".repeat(4000)
+        assertEquals(ParsedTool.Invalid("call_contact"), parse("call_contact", """{"contact_name":"$big"}"""))
+        assertEquals(ParsedTool.Call(ok), parse("call_contact", """{"contact_name":"$ok"}"""))
+        assertEquals(ParsedTool.Invalid("send_message"), parse("send_message", """{"contact_name":"S","message":"$big","app":"sms"}"""))
+        assertEquals(ParsedTool.Invalid("create_event"), parse("create_event", """{"title":"$big","start":"2026-12-05T10:00"}"""))
+        assertEquals(ParsedTool.Invalid("set_alarm"), parse("set_alarm", """{"time":"07:00","label":"$big"}"""))
+    }
+
+    @Test
     fun blankOptionalFieldsBecomeNull() {
         assertEquals(ParsedTool.Alarm(6, 30, null), parse("set_alarm", """{"time":"06:30","label":" "}"""))
     }

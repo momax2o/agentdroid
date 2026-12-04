@@ -49,7 +49,8 @@ private fun unresolvedText(step: PlanStep.Unresolved): String {
         UnresolvedReason.InvalidInput -> "the request for $who was incomplete or invalid."
         UnresolvedReason.NoContact -> "no contact called $who."
         UnresolvedReason.SeveralContacts -> "several contacts match $who: $list."
-        UnresolvedReason.SeveralNumbers -> "$who has several phone numbers: $list. Ask the owner which one."
+        // Never the numbers themselves: they stay on the owner's screen, not in the request to Claude.
+        UnresolvedReason.SeveralNumbers -> "$who has ${step.options.size} phone numbers. Ask the owner which one."
         UnresolvedReason.NoNumber -> "$who has no phone number."
         UnresolvedReason.NoCountryCode -> "$who's number needs a country code to use WhatsApp."
         UnresolvedReason.NoWhatsApp -> "WhatsApp isn't installed."
