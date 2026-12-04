@@ -1,5 +1,6 @@
 package com.mohabfawzy.agentdroid
 
+import com.mohabfawzy.agentdroid.core.AgentdroidStorage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -9,14 +10,29 @@ import javax.xml.parsers.DocumentBuilderFactory
 
 class BackupRulesTest {
 
-    private val required = listOf(
-        "database" to "agentdroid.db",
-        "database" to "agentdroid.db-wal",
-        "database" to "agentdroid.db-shm",
-        "file" to "datastore/agentdroid_settings.preferences_pb",
-        "sharedpref" to "agentdroid_secrets.xml",
-        "file" to "crash_guard",
-    )
+    private val required: List<Pair<String, String>> =
+        AgentdroidStorage.DATABASE_FILES.map { "database" to it } +
+            AgentdroidStorage.DATASTORE_FILES.map { "file" to it } +
+            AgentdroidStorage.SECRETS_FILES.map { "sharedpref" to it } +
+            ("file" to AgentdroidStorage.CRASH_GUARD_FILE)
+
+    @Test
+    fun requiredListCoversEveryStorageShape() {
+        val names = required.map { it.second }.toSet()
+        for (expected in listOf(
+            "agentdroid.db", "agentdroid.db-journal", "agentdroid.db-wal", "agentdroid.db-shm",
+            "datastore/agentdroid_settings.preferences_pb",
+            "datastore/agentdroid_settings.preferences_pb.tmp",
+            "datastore/agentdroid_settings.json",
+            "datastore/agentdroid_settings.json.tmp",
+            "datastore/agentdroid_settings.pb",
+            "datastore/agentdroid_settings.pb.tmp",
+            "agentdroid_secrets.xml", "agentdroid_secrets.xml.bak",
+            "crash_guard",
+        )) {
+            assertTrue("AgentdroidStorage no longer lists $expected", expected in names)
+        }
+    }
 
     private fun parse(path: String): Element {
         val file = File("src/main/$path")

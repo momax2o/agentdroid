@@ -17,10 +17,17 @@
             domain="sharedpref"
             path="owncloud.xml" />
         <exclude domain="database" path="agentdroid.db" />
+        <exclude domain="database" path="agentdroid.db-journal" />
         <exclude domain="database" path="agentdroid.db-wal" />
         <exclude domain="database" path="agentdroid.db-shm" />
         <exclude domain="file" path="datastore/agentdroid_settings.preferences_pb" />
+        <exclude domain="file" path="datastore/agentdroid_settings.preferences_pb.tmp" />
+        <exclude domain="file" path="datastore/agentdroid_settings.json" />
+        <exclude domain="file" path="datastore/agentdroid_settings.json.tmp" />
+        <exclude domain="file" path="datastore/agentdroid_settings.pb" />
+        <exclude domain="file" path="datastore/agentdroid_settings.pb.tmp" />
         <exclude domain="sharedpref" path="agentdroid_secrets.xml" />
+        <exclude domain="sharedpref" path="agentdroid_secrets.xml.bak" />
         <exclude domain="file" path="crash_guard" />
     </cloud-backup>
     <device-transfer>
@@ -40,10 +47,17 @@
             domain="sharedpref"
             path="owncloud.xml" />
         <exclude domain="database" path="agentdroid.db" />
+        <exclude domain="database" path="agentdroid.db-journal" />
         <exclude domain="database" path="agentdroid.db-wal" />
         <exclude domain="database" path="agentdroid.db-shm" />
         <exclude domain="file" path="datastore/agentdroid_settings.preferences_pb" />
+        <exclude domain="file" path="datastore/agentdroid_settings.preferences_pb.tmp" />
+        <exclude domain="file" path="datastore/agentdroid_settings.json" />
+        <exclude domain="file" path="datastore/agentdroid_settings.json.tmp" />
+        <exclude domain="file" path="datastore/agentdroid_settings.pb" />
+        <exclude domain="file" path="datastore/agentdroid_settings.pb.tmp" />
         <exclude domain="sharedpref" path="agentdroid_secrets.xml" />
+        <exclude domain="sharedpref" path="agentdroid_secrets.xml.bak" />
         <exclude domain="file" path="crash_guard" />
     </device-transfer>
 </data-extraction-rules>

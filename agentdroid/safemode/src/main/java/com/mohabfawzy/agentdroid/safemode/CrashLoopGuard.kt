@@ -1,7 +1,6 @@
 package com.mohabfawzy.agentdroid.safemode
 
 import java.io.File
-import java.io.IOException
 
 /**
  * Detects a crash loop: [CRASH_LIMIT] crashes within [WINDOW_MS].
@@ -46,7 +45,8 @@ class CrashLoopGuard(
         return try {
             if (!file.isFile) return emptyList()
             file.readLines().mapNotNull { it.trim().toLongOrNull() }
-        } catch (e: IOException) {
+        } catch (e: Exception) {
+            // Any failure reads as "no crashes": a guard fault must never crash startup.
             emptyList()
         }
     }

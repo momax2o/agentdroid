@@ -86,4 +86,20 @@ class CrashLoopGuardTest {
         guard.clear()
         assertFalse(guard.isInSafeMode())
     }
+
+    @Test
+    fun unexpectedExceptionWhileReadingIsTreatedAsEmpty() {
+        // Not an IOException: e.g. a SecurityException from the file system.
+        val hostile = object : File(tmp.root, "crash_guard") {
+            override fun isFile(): Boolean = throw SecurityException("denied")
+        }
+        val guard = CrashLoopGuard(hostile) { clock }
+        assertFalse(guard.isInSafeMode())
+    }
+
+    @Test
+    fun guardFileThatIsADirectoryIsTreatedAsEmpty() {
+        file = File(tmp.root, "crash_guard").also { it.mkdir() }
+        assertFalse(guard().isInSafeMode())
+    }
 }
