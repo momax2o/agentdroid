@@ -44,5 +44,9 @@ class HomePressBenchmark {
         check(device.wait(Until.hasObject(By.pkg(packageName).depth(0)), 5_000)) {
             "Home press did not reach $packageName: is it set as the Home app?"
         }
+        // The new Home (Plan 3) has no search field to look for: its dock is what says Home is showing.
+        check(device.wait(Until.hasObject(By.pkg(packageName).desc(DOCK_DESC)), 5_000)) {
+            "Home press reached $packageName but Home's dock never showed"
+        }
     }
 }

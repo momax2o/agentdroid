@@ -1,6 +1,8 @@
 package com.mohabfawzy.agentdroid.ui.home
 
+import android.app.KeyguardManager
 import android.app.WallpaperManager
+import android.content.Context
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -68,6 +70,7 @@ internal class HomeComponent : ScaffoldComponent(), KoinComponent {
     private val globalActions: GlobalActionsService by inject()
     private val permissions: PermissionsManager by inject()
     private val orb: OrbController by inject()
+    private val appContext: Context by inject()
 
     override val drawBackground: Boolean = false
     override val showSearchBar: Boolean = false
@@ -97,8 +100,20 @@ internal class HomeComponent : ScaffoldComponent(), KoinComponent {
         }
     }
 
-    /** One undo queue per Home. Task 2b wires canCommit (resumed and unlocked). */
-    private val undoQueue = UndoQueue(now = System::currentTimeMillis)
+    /**
+     * One undo queue per Home. A held action is committed only while Home is
+     * RESUMED and the keyguard is unlocked; otherwise (the phone locked or
+     * Home left during the hold) it is dropped, exactly as if Undo were
+     * pressed (5a F3).
+     */
+    private val undoQueue = UndoQueue(
+        now = System::currentTimeMillis,
+        canCommit = { homeCanCommit(resumed = resumed, keyguardLocked = isKeyguardLocked()) },
+    )
+
+    private val keyguardManager: KeyguardManager? by lazy { appContext.getSystemService(KeyguardManager::class.java) }
+
+    private fun isKeyguardLocked(): Boolean = keyguardManager?.isKeyguardLocked ?: false
 
     // Set while Home is composed, for the home button and the menu actions,
     // which are called from outside the composition.
@@ -295,7 +310,9 @@ internal class HomeComponent : ScaffoldComponent(), KoinComponent {
                         },
                     )
                 },
-                // Task 6 adds its sheet hosts; Task 2b the Undo host; Plan 4 the AI overlay.
+                // The Undo toast sits above the pager, the chrome and (Task 6) the sheet hosts;
+                // Plan 4's AI overlay goes above it.
+                undoHost = { clearance -> UndoHost(clearance) },
             )
         }
     }
@@ -317,3 +334,6 @@ internal fun ScrollState.isAtBottom(): Boolean = !canScroll || value >= maxValue
 internal fun LazyListState.isAtTop(): Boolean = !canScrollBackward
 
 internal fun LazyListState.isAtBottom(): Boolean = !canScrollForward
+
+/** A held action may commit only while Home is resumed and the phone is unlocked. */
+internal fun homeCanCommit(resumed: Boolean, keyguardLocked: Boolean): Boolean = resumed && !keyguardLocked

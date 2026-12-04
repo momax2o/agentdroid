@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import com.mohabfawzy.agentdroid.data.PageKind
@@ -108,7 +109,7 @@ fun HomePagerContent(
  * 1. the pager, inside [pagerHost] (edit mode wraps it)
  * 2. the bottom chrome: fade, page dots with the Apps-and-search button, [dock]
  * 3. [sheetHosts] (Task 6's sheets)
- * 4. [undoHost] (Task 2b's Undo toast)
+ * 4. [undoHost] (the Undo toast; it is told how far to stay clear of the bottom)
  * 5. [aiOverlay] (Plan 4)
  *
  * The chrome fades out as the Agents page comes into view (alpha in the draw
@@ -127,7 +128,7 @@ internal fun HomeShell(
     modifier: Modifier = Modifier,
     pagerHost: @Composable (pager: @Composable () -> Unit) -> Unit = { it() },
     sheetHosts: @Composable BoxScope.() -> Unit = {},
-    undoHost: @Composable BoxScope.() -> Unit = {},
+    undoHost: @Composable BoxScope.(bottomClearance: Dp) -> Unit = {},
     aiOverlay: @Composable BoxScope.() -> Unit = {},
 ) {
     val density = LocalDensity.current
@@ -214,8 +215,10 @@ internal fun HomeShell(
 
         // 3. Sheet hosts (Task 6).
         sheetHosts()
-        // 4. The Undo host (Task 2b).
-        undoHost()
+        // 4. The Undo host: above the dock on every page, so given the chrome's height
+        //    (kept from the last time the chrome was on screen, so it also clears the
+        //    place of the dock on Agents).
+        undoHost(chromeBottom)
         // 5. The AI overlay (Plan 4).
         aiOverlay()
     }

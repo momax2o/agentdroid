@@ -21,12 +21,15 @@ class BaselineProfileGenerator {
         startLauncher()
         device.waitForIdle()
 
-        // Open the app list by tapping the search bar (fails if it did not open) and scroll.
+        // Flip through Home's pages, so the pager and its pages are in the profile.
+        repeat(4) { i -> flingPage(towardsEnd = i % 2 == 0) }
+
+        // Open the app drawer (fails if it did not open) and scroll.
         openDrawer()
         flingList()
         flingList()
 
-        // Type "a" into the already focused search field, then close.
+        // Focus the drawer's search field and type "a", then close.
         val search = findSearchField()
         search.click()
         search.text = "a"
