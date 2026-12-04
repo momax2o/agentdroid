@@ -106,6 +106,19 @@ private fun HomeLayout.dropIfUnreferenced(folderId: String?): HomeLayout =
     if (folderId == null || folderId in referencedFolderIds()) this
     else copy(folders = folders.filterNot { it.id == folderId })
 
+/**
+ * Puts an empty folder named [label] in dock slot [position]. The slot's old folder (if
+ * any) goes with its last reference. An empty folder draws nothing until apps are put in it.
+ */
+fun HomeLayout.withEmptyFolderAt(position: Int, folderId: String, label: String): HomeLayout {
+    if (position < 0) return this
+    return copy(folders = folders + FolderEntry(folderId, label, emptyList()))
+        .setDock(position, HomeItem.Folder(folderId))
+}
+
+/** Appends a widget stack at the bottom of Today. */
+fun HomeLayout.addTodayStack(stackId: String): HomeLayout = copy(today = today + stackId)
+
 /** Moves a Today stack up (negative) or down (positive), stopping at the ends. */
 fun HomeLayout.moveToday(stackId: String, delta: Int): HomeLayout {
     val from = today.indexOf(stackId)

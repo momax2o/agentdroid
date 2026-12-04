@@ -122,6 +122,21 @@ class HomeVM : ViewModel(), KoinComponent {
             .associateBy { it.key }
     }
 
+    /** Every app Home may show (not hidden), A to Z: the Replace sheet's list. */
+    val appChoices: StateFlow<List<Application>> = visibleApps
+        .map { apps -> apps.values.sortedBy { (it.labelOverride ?: it.label).lowercase() } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** The apps opened most (the favourites the drawer ranks by use), up to [limit]. */
+    suspend fun mostUsedApps(limit: Int = 4): List<Application> {
+        val visible = visibleApps.first()
+        return favoritesService.getFavorites(
+            includeTypes = listOf("app"),
+            minPinnedLevel = PinnedLevel.FrequentlyUsed,
+            limit = 50,
+        ).first().filterIsInstance<Application>().filter { it.key in visible }.take(limit)
+    }
+
     /** Null until settings, layout and apps have loaded once. */
     val uiState: StateFlow<HomeUiState?> = combine(
         prefs.settings,

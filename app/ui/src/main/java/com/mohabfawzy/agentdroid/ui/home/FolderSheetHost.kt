@@ -1,5 +1,6 @@
 package com.mohabfawzy.agentdroid.ui.home
 
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
@@ -33,6 +34,7 @@ internal fun FolderSheetHost(
     onTakeOut: (key: String) -> Unit,
     onDismiss: () -> Unit,
     appCell: @Composable (Application) -> Unit,
+    footer: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val items = remember(folder, editMode, appCell, onTakeOut) {
         folder.apps.map<Application, @Composable () -> Unit> { app ->
@@ -45,6 +47,7 @@ internal fun FolderSheetHost(
         onRename = onRename,
         onDismiss = onDismiss,
         items = items,
+        footer = footer,
     )
 }
 
@@ -85,6 +88,7 @@ internal fun BoundFolderSheet(
     appPages: () -> Int,
     onDismiss: () -> Unit,
     appCell: @Composable (Application) -> Unit,
+    footer: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     FolderSheetHost(
         folder = folder,
@@ -96,6 +100,7 @@ internal fun BoundFolderSheet(
         },
         onDismiss = onDismiss,
         appCell = appCell,
+        footer = footer,
     )
 }
 
@@ -105,6 +110,7 @@ internal fun HomeFolderSheet(
     folder: ResolvedItem.Folder<Application>,
     editMode: Boolean,
     onDismiss: () -> Unit,
+    footer: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val vm = LocalHomeVM.current
     BoundFolderSheet(
@@ -114,6 +120,7 @@ internal fun HomeFolderSheet(
         appPages = { vm.uiState.value?.pages?.count { it.ref.kind == PageKind.Apps }?.coerceAtLeast(1) ?: 1 },
         onDismiss = onDismiss,
         appCell = { app -> HomeAppCell(app) },
+        footer = footer,
     )
 }
 

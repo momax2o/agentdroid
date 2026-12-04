@@ -3,6 +3,8 @@ package com.mohabfawzy.agentdroid.ui.home
 import android.app.KeyguardManager
 import android.app.WallpaperManager
 import android.content.Context
+import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -25,7 +27,9 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -41,15 +45,26 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.mohabfawzy.agentdroid.data.AgentdroidPrefs
 import com.mohabfawzy.agentdroid.data.PageKind
+import com.mohabfawzy.agentdroid.home.R as HomeR
 import com.mohabfawzy.agentdroid.home.layout.DockLayout
 import com.mohabfawzy.agentdroid.home.seams.OrbController
 import com.mohabfawzy.agentdroid.home.undo.UndoQueue
+import com.mohabfawzy.agentdroid.ui.home.edit.HomeSettingsSheet
+import com.mohabfawzy.agentdroid.ui.home.edit.PagesSheet
 import com.mohabfawzy.agentdroid.ui.home.edit.RemovalActions
+import com.mohabfawzy.agentdroid.ui.home.edit.WallpaperSheet
+import com.mohabfawzy.agentdroid.ui.home.edit.WidgetAddResult
+import com.mohabfawzy.agentdroid.ui.home.edit.WidgetAdder
+import com.mohabfawzy.agentdroid.ui.home.edit.WidgetsSheet
 import de.mm20.launcher2.globalactions.GlobalActionsService
 import de.mm20.launcher2.permissions.PermissionGroup
 import de.mm20.launcher2.permissions.PermissionsManager
 import de.mm20.launcher2.preferences.GestureAction
+import de.mm20.launcher2.preferences.ui.SearchUiSettings
+import de.mm20.launcher2.ui.settings.SettingsActivity
+import de.mm20.launcher2.widgets.AppWidget
 import de.mm20.launcher2.ui.base.LocalAppWidgetHost
 import de.mm20.launcher2.ui.launcher.scaffold.Gesture
 import de.mm20.launcher2.ui.launcher.scaffold.LauncherScaffoldState
@@ -82,6 +97,8 @@ internal class HomeComponent : ScaffoldComponent(), KoinComponent {
     private val orb: OrbController by inject()
     private val appContext: Context by inject()
     private val widgetRepository: WidgetRepository by inject()
+    private val prefs: AgentdroidPrefs by inject()
+    private val searchUiSettings: SearchUiSettings by inject()
 
     override val drawBackground: Boolean = false
     override val showSearchBar: Boolean = false
@@ -263,6 +280,25 @@ internal class HomeComponent : ScaffoldComponent(), KoinComponent {
             )
         }
         val hiddenKeys = pending?.hiddenKeys ?: emptySet()
+
+        // Edit mode's sheets. They close with edit mode, and survive recreation while it lasts.
+        var sheet by rememberSaveable { mutableStateOf<EditSheet?>(null) }
+        var replaceSlot by rememberSaveable { mutableStateOf<Int?>(null) }
+        // One Your apps grid row, in dp, measured outside edit mode (edit mode shrinks the page).
+        var gridCellHeightDp by remember { mutableFloatStateOf(0f) }
+        val widgetAdder = remember(vm, appWidgetHost) {
+            WidgetAdder(
+                repository = widgetRepository,
+                updateLayout = vm::applyLayout,
+                release = { widget -> if (widget is AppWidget) appWidgetHost.deleteAppWidgetId(widget.config.widgetId) },
+            )
+        }
+        LaunchedEffect(edit.active) {
+            if (!edit.active) {
+                sheet = null
+                replaceSlot = null
+            }
+        }
         val orbMode by orb.mode.collectAsState()
         val orbDescription = stringResource(orb.contentDescription)
 
@@ -294,9 +330,12 @@ internal class HomeComponent : ScaffoldComponent(), KoinComponent {
                 modifier = modifier,
                 editing = edit.active,
                 pagerHost = { pager, hostInsets, clearance ->
-                    // Task 6b wires onWallpaper, onWidgets, onPages and onSettings to the sheets.
                     EditModeHost(
                         edit,
+                        onWallpaper = { sheet = EditSheet.Wallpaper },
+                        onWidgets = { sheet = EditSheet.Widgets },
+                        onPages = { sheet = EditSheet.Pages },
+                        onSettings = { sheet = EditSheet.Settings },
                         insets = hostInsets,
                         bottomClearance = clearance,
                         onBottomBarHeight = { editBarHeight = it },
@@ -324,6 +363,13 @@ internal class HomeComponent : ScaffoldComponent(), KoinComponent {
                                 occupied = occupied,
                                 layoutDirection = direction,
                             )
+                        }
+                    }
+                    if (isApps && !edit.active && pageSize.height > 0) {
+                        SideEffect {
+                            val gridHeight = pageSize.height -
+                                with(density) { padding.calculateTopPadding().roundToPx() + padding.calculateBottomPadding().roundToPx() }
+                            gridCellHeightDp = with(density) { gridHeight.toDp().value } / GridSize().rows
                         }
                     }
                     val pageModifier = Modifier
@@ -358,13 +404,15 @@ internal class HomeComponent : ScaffoldComponent(), KoinComponent {
                         breathKey = breathKey,
                         actions = dockActions,
                         onPointerDownChange = { dockPointerDown = it },
+                        editMode = edit.active,
                         slot = { position ->
                             DockSlot(
                                 // A slot emptied by a held removal shows empty until Undo or the commit.
                                 item = if ("dock:$position" in hiddenKeys) null else ui.resolved.dock[position],
                                 editMode = edit.active,
-                                // Task 6 opens the Replace sheet here.
-                                onChooseEmpty = {},
+                                // In edit mode every slot opens the Replace sheet.
+                                onChooseEmpty = { replaceSlot = position },
+                                onEditTap = { replaceSlot = position },
                             )
                         },
                     )
@@ -375,6 +423,50 @@ internal class HomeComponent : ScaffoldComponent(), KoinComponent {
                     UndoHost(undoClearance(edit.active, editBarHeight, clearance))
                 },
             )
+
+            if (edit.active) {
+                val closeSheet = { sheet = null }
+                WidgetsSheet(
+                    expanded = sheet == EditSheet.Widgets,
+                    onPicked = { widget ->
+                        sheet = null
+                        scope.launch {
+                            val page = currentUi.pages.getOrNull(controller.pagerState.settledPage)?.ref
+                            // On a Your apps page the widget goes there; anywhere else, to Today.
+                            val result = if (page?.kind == PageKind.Apps) {
+                                widgetAdder.addToAppsPage(widget, page.appsIndex, gridCellHeightDp)
+                            } else {
+                                widgetAdder.addToToday(widget)
+                            }
+                            if (result == WidgetAddResult.NoRoom) {
+                                Toast.makeText(context, HomeR.string.home_stack_no_room, Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    },
+                    onDismiss = closeSheet,
+                )
+                when (sheet) {
+                    EditSheet.Pages -> PagesSheet(prefs, closeSheet)
+                    EditSheet.Wallpaper -> WallpaperSheet(closeSheet)
+                    EditSheet.Settings -> {
+                        val openKeyboard by searchUiSettings.openKeyboard.collectAsState(initial = false)
+                        HomeSettingsSheet(
+                            prefs = prefs,
+                            openKeyboard = openKeyboard,
+                            onOpenKeyboardChange = { searchUiSettings.setOpenKeyboard(it) },
+                            onAllSettings = {
+                                sheet = null
+                                context.startActivity(Intent(context, SettingsActivity::class.java))
+                            },
+                            onDismiss = closeSheet,
+                        )
+                    }
+                    else -> Unit
+                }
+                replaceSlot?.let { slot ->
+                    HomeReplaceSheet(position = slot, ui = ui, onDismiss = { replaceSlot = null })
+                }
+            }
         }
     }
 }

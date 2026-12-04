@@ -7,6 +7,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import android.widget.Toast
+import com.mohabfawzy.agentdroid.data.GridEntry
+import com.mohabfawzy.agentdroid.data.PageKind
+import com.mohabfawzy.agentdroid.ui.home.edit.ItemEditActions
+import com.mohabfawzy.agentdroid.ui.home.edit.ItemEditSheet
+import com.mohabfawzy.agentdroid.ui.home.edit.MoveTarget
+import com.mohabfawzy.agentdroid.ui.home.edit.moveEntryToPage
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -64,19 +75,78 @@ internal class AppsGridCells(
 
 /**
  * Your apps page [appsIndex] (R11: apps, folders and widget stacks on a 4 by 6 grid).
- * Taps on an icon launch it (`GridItem`); in edit mode they never do, see [EditTapGuard].
+ * Taps on an icon launch it (`GridItem`); in edit mode they never do, see [EditTapGuard]:
+ * a tap on an app opens its [ItemEditSheet], and a folder's sheet carries the same actions
+ * under its contents (R32). Every removal goes through `LocalRemovalActions`.
  */
 @Composable
 fun AppsGridPage(appsIndex: Int, resolved: ResolvedHome<Application>, editMode: Boolean, modifier: Modifier) {
     val cells = remember(editMode) { homeCells(editMode) }
+    val vm = LocalHomeVM.current
+    val removal = LocalRemovalActions.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val pages by vm.uiState.collectAsState()
+    val targets = remember(pages, appsIndex) {
+        pages?.pages.orEmpty()
+            .filter { it.ref.kind == PageKind.Apps && it.ref.appsIndex != appsIndex }
+            .map { MoveTarget(it.ref.appsIndex, it.label) }
+    }
+    var editingId by rememberSaveable { mutableStateOf<String?>(null) }
+
+    fun move(entryId: String, to: Int) {
+        scope.launch {
+            if (!moveEntryToPage(vm::applyLayout, entryId, to)) {
+                Toast.makeText(context, HomeR.string.home_stack_no_room, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    fun remove(entry: GridEntry, label: String) {
+        scope.launch { removal.removeGridEntry(entry, context.getString(HomeR.string.home_undo_removed, label)) }
+    }
+
     AppsGridContent(
         page = appsIndex,
         resolved = resolved,
         editMode = editMode,
         cells = cells,
         modifier = modifier,
-        folderSheet = { folder, edit, dismiss -> HomeFolderSheet(folder, edit, dismiss) },
+        folderSheet = { folder, edit, dismiss ->
+            val entry = resolved.grid.firstOrNull { (it.item as? ResolvedItem.Folder)?.folder?.id == folder.folder.id }?.entry
+            HomeFolderSheet(
+                folder = folder,
+                editMode = edit,
+                onDismiss = dismiss,
+                footer = if (edit && entry != null) {
+                    {
+                        ItemEditActions(
+                            targets = targets,
+                            onMove = { to -> move(entry.id, to); dismiss() },
+                            onRemove = { remove(entry, folder.folder.label); dismiss() },
+                        )
+                    }
+                } else null,
+            )
+        },
+        onEditTap = { editingId = it.entry.id },
     )
+
+    val editing = editingId?.let { id -> resolved.grid.firstOrNull { it.entry.id == id } }
+    val editingApp = (editing?.item as? ResolvedItem.App)?.app
+    if (editing != null && editingApp != null) {
+        val label = editingApp.labelOverride ?: editingApp.label
+        ItemEditSheet(
+            title = label,
+            targets = targets,
+            onMove = { to -> move(editing.entry.id, to) },
+            onRemove = { remove(editing.entry, label) },
+            onDismiss = { editingId = null },
+        )
+    } else if (editingId != null) {
+        // The entry is gone (removed, or its app was uninstalled): forget it.
+        LaunchedEffect(editingId) { editingId = null }
+    }
 }
 
 private fun homeCells(editMode: Boolean) = AppsGridCells(

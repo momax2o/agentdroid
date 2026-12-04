@@ -114,6 +114,12 @@
     <string name="home_pages_hide">Hide</string>
     <string name="home_pages_add_apps">Add an apps page</string>
     <string name="home_pages_remove_apps">Remove this empty page</string>
+    <string name="home_pages_move_up_a11y">Move %1$s up</string>
+    <string name="home_pages_move_down_a11y">Move %1$s down</string>
+    <string name="home_pages_hide_a11y">Hide %1$s</string>
+    <string name="home_pages_show_a11y">Show %1$s</string>
+    <string name="home_pages_set_home_a11y">Set %1$s as Home</string>
+    <string name="home_pages_remove_a11y">Remove %1$s, this empty page</string>
 
     <!-- Settings sheet -->
     <string name="home_settings_title">Home settings</string>
@@ -125,6 +131,9 @@
     <string name="home_settings_all">All settings</string>
     <string name="home_wallpaper_dot_field">Dot field</string>
     <string name="home_wallpaper_choose">Choose a wallpaper…</string>
+    <string name="home_wallpaper_failed">Couldn\'t set the wallpaper</string>
+    <string name="home_wallpaper_no_picker">No wallpaper picker found on this phone</string>
+    <string name="home_replace_no_results">No apps match</string>
 
     <!-- Agents -->
     <string name="agents_title">Agents</string>

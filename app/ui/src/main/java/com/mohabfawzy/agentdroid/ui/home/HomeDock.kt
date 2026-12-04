@@ -1,6 +1,8 @@
 package com.mohabfawzy.agentdroid.ui.home
 
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -8,6 +10,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -19,7 +22,11 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -33,6 +40,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
+import com.mohabfawzy.agentdroid.glass.icons.GlassIcons
 import com.mohabfawzy.agentdroid.glass.orb.DotOrb
 import com.mohabfawzy.agentdroid.glass.orb.OrbMode
 import com.mohabfawzy.agentdroid.glass.orb.OrbSize
@@ -74,6 +82,10 @@ internal val NoDockActions = HomeDockActions({}, {}, {}, {}, {}, {}, {})
  * Home gesture has a TalkBack alternative; the container, labelled "Dock",
  * carries them too.
  *
+ * In [editMode] the orb stays where it is and is not tapped for its job: a tap says it is
+ * locked ("The orb stays in the middle"), a hold does nothing, and a small lock marks it.
+ * Slots are the caller's ([slot]), which opens the Replace sheet on a tap.
+ *
  * [onPointerDownChange] reports a finger on the dock (watched in the Initial
  * pass, nothing consumed): Home then counts as scrolled to the bottom, so a
  * swipe up from the dock always opens the drawer.
@@ -88,6 +100,7 @@ internal fun HomeDock(
     actions: HomeDockActions,
     modifier: Modifier = Modifier,
     onPointerDownChange: (Boolean) -> Unit = {},
+    editMode: Boolean = false,
     slot: @Composable (position: Int) -> Unit,
 ) {
     val dockLabel = stringResource(HomeR.string.home_dock)
@@ -117,6 +130,7 @@ internal fun HomeDock(
                 breathKey = breathKey,
                 actions = actions,
                 customActions = customActions,
+                editMode = editMode,
             )
         },
         modifier = modifier
@@ -153,27 +167,43 @@ private fun DockOrb(
     breathKey: Int,
     actions: HomeDockActions,
     customActions: List<CustomAccessibilityAction>,
+    editMode: Boolean,
 ) {
     val current by rememberUpdatedState(actions)
+    val editing by rememberUpdatedState(editMode)
+    val context = LocalContext.current
+    val locked = stringResource(HomeR.string.home_orb_locked)
+    val lockedNow by rememberUpdatedState(locked)
+    fun showLocked() {
+        Toast.makeText(context, lockedNow, Toast.LENGTH_SHORT).show()
+    }
     BoxWithConstraints(
         modifier = Modifier
             .semantics(mergeDescendants = true) {
                 role = Role.Button
                 this.customActions = customActions
-                onClick { current.onOrbTap(); true }
+                if (editMode) stateDescription = locked
+                onClick {
+                    if (editing) showLocked() else current.onOrbTap()
+                    true
+                }
                 onLongClick {
-                    current.onOrbHoldStart()
-                    current.onOrbHoldEnd(false)
+                    if (!editing) {
+                        current.onOrbHoldStart()
+                        current.onOrbHoldEnd(false)
+                    }
                     true
                 }
             }
             .pointerInput(Unit) {
                 var holding = false
                 detectTapGestures(
-                    onTap = { current.onOrbTap() },
+                    onTap = { if (editing) showLocked() else current.onOrbTap() },
                     onLongPress = {
-                        holding = true
-                        current.onOrbHoldStart()
+                        if (!editing) {
+                            holding = true
+                            current.onOrbHoldStart()
+                        }
                     },
                     onPress = {
                         val released = tryAwaitRelease()
@@ -195,13 +225,26 @@ private fun DockOrb(
             needsYou = needsYou,
             breathKey = breathKey,
         )
+        if (editMode) {
+            // Decorative: the state is in the orb's description and the tap's toast.
+            Image(
+                painter = painterResource(GlassIcons.Lock),
+                contentDescription = null,
+                modifier = Modifier.align(Alignment.TopEnd).size(16.dp),
+                colorFilter = ColorFilter.tint(GlassTheme.colors.textSecondary),
+            )
+        }
     }
 }
 
 /**
  * One dock slot: the app's icon (no label, F20), a folder tile, or, when the
  * slot is empty, an outlined 48dp tile that opens the Replace sheet in edit
- * mode (Task 6). Icons are min(56dp, cell - 8dp).
+ * mode. Icons are min(56dp, cell - 8dp).
+ *
+ * With [onEditTap] set, a tap on any slot in [editMode] (app, folder or empty) calls it and
+ * launches nothing, like the grid's [EditTapGuard]; the Replace sheet is the way to change
+ * a slot. Without it a folder still opens its sheet and an empty slot calls [onChooseEmpty].
  */
 @Composable
 internal fun DockSlot(
@@ -210,13 +253,20 @@ internal fun DockSlot(
     onChooseEmpty: () -> Unit,
     modifier: Modifier = Modifier,
     folderPreview: @Composable (Application) -> Unit = { FolderPreviewIcon(it) },
+    onEditTap: (() -> Unit)? = null,
 ) {
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val icon = min(MaxDockIcon, maxWidth - 8.dp).coerceAtLeast(40.dp)
+        val guarded = editMode && onEditTap != null
+        val tap = onEditTap ?: {}
         when (item) {
-            is ResolvedItem.App -> AppIcon(item.app, icon)
-            is ResolvedItem.Folder -> FolderDockIcon(item, icon, editMode, folderPreview)
-            is ResolvedItem.Stack, null -> EmptySlot(editMode, onChooseEmpty)
+            is ResolvedItem.App -> EditTapGuard(guarded, item.app.labelOverride ?: item.app.label, tap) {
+                AppIcon(item.app, icon)
+            }
+            is ResolvedItem.Folder -> EditTapGuard(guarded, item.folder.label, tap) {
+                FolderDockIcon(item, icon, editMode && !guarded, folderPreview)
+            }
+            is ResolvedItem.Stack, null -> EmptySlot(editMode, onEditTap ?: onChooseEmpty)
         }
     }
 }

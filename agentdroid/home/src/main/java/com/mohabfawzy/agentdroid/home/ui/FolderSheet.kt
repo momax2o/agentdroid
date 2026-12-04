@@ -3,6 +3,7 @@ package com.mohabfawzy.agentdroid.home.ui
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -47,6 +48,9 @@ private const val Columns = 4
  * A rename is committed on the keyboard's Done and when the sheet closes; a blank
  * or unchanged name is never committed. The sheet scrolls when the items need
  * more than its maximum height (also at 2x font scale).
+ *
+ * [footer], when given, sits under the items outside the scroll, 16dp clear of them: edit
+ * mode's Move and Remove (R32).
  */
 @Composable
 fun FolderSheet(
@@ -55,6 +59,7 @@ fun FolderSheet(
     onRename: (String) -> Unit,
     onDismiss: () -> Unit,
     items: List<@Composable () -> Unit>,
+    footer: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     var draft by remember(label) { mutableStateOf(label) }
     val rename by rememberUpdatedState(onRename)
@@ -108,6 +113,10 @@ fun FolderSheet(
                                 }
                             }
                         }
+                    }
+                    if (footer != null) {
+                        Spacer(Modifier.height(16.dp))
+                        footer()
                     }
                 }
             }

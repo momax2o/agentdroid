@@ -69,3 +69,20 @@ fun HomeLayout.move(entryId: String, to: Cell, size: GridSize): HomeLayout {
     if (!isFree(to.page, to.x, to.y, entry.spanX, entry.spanY, size, ignoringId = entryId)) return this
     return copy(grid = grid.map { if (it.id == entryId) it.copy(page = to.page, x = to.x, y = to.y) else it })
 }
+
+/**
+ * Moves an entry to the first free block of [page] that fits its span ("Move to Your apps N").
+ * Null when the entry is unknown or the page has no such room; unchanged when it is already there.
+ */
+fun HomeLayout.moveToPage(entryId: String, page: Int, size: GridSize): HomeLayout? {
+    val entry = grid.firstOrNull { it.id == entryId } ?: return null
+    if (entry.page == page) return this
+    for (y in 0..size.rows - entry.spanY) {
+        for (x in 0..size.columns - entry.spanX) {
+            if (isFree(page, x, y, entry.spanX, entry.spanY, size)) {
+                return copy(grid = grid.map { if (it.id == entryId) it.copy(page = page, x = x, y = y) else it })
+            }
+        }
+    }
+    return null
+}
