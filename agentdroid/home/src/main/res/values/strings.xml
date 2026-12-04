@@ -62,6 +62,7 @@
     <string name="home_stack_move_down">Move down</string>
     <string name="home_stack_remove_widget">Remove this widget</string>
     <string name="home_stack_remove">Remove stack</string>
+    <string name="home_stack_name">Widget stack</string>
     <string name="home_stack_no_room">No room on this page</string>
 
     <!-- Grid and folders (plural: home_folder_a11y) -->
