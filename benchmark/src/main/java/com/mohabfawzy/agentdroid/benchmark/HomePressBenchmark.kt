@@ -1,0 +1,42 @@
+package com.mohabfawzy.agentdroid.benchmark
+
+import android.content.Intent
+import android.provider.Settings
+import androidx.benchmark.macro.CompilationMode
+import androidx.benchmark.macro.StartupMode
+import androidx.benchmark.macro.StartupTimingMetric
+import androidx.benchmark.macro.junit4.MacrobenchmarkRule
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Until
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * Only meaningful when the app under test holds the Home role: pressing Home must return to it.
+ * Run it alone, see the task report.
+ */
+@RunWith(AndroidJUnit4::class)
+class HomePressBenchmark {
+    @get:Rule
+    val rule = MacrobenchmarkRule()
+
+    @Test
+    fun homeFromSettings() = rule.measureRepeated(
+        packageName = targetPackage,
+        metrics = listOf(StartupTimingMetric()),
+        compilationMode = CompilationMode.DEFAULT,
+        iterations = 10,
+        startupMode = StartupMode.WARM,
+        setupBlock = {
+            // Open Android Settings so the launcher is in the background.
+            val intent = Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivityAndWait(intent)
+        },
+    ) {
+        device.pressHome()
+        // Wait for the launcher's root view.
+        device.wait(Until.hasObject(By.pkg(packageName).depth(0)), 5_000)
+    }
+}

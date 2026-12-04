@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <queries>
+        <package android:name="com.mohabfawzy.agentdroid" />
+        <package android:name="de.mm20.launcher2.release" />
+        <package android:name="com.android.settings" />
+    </queries>
+</manifest>

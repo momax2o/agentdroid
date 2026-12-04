@@ -32,6 +32,9 @@ androidx-browser = "1.10.0"
 androidx-palette = "1.1.0"
 androidx-room3 = "3.1.0-alpha04"
 androidx-emojipicker = "1.7.0"
+androidx-benchmark = "1.5.0"
+androidx-uiautomator = "2.4.1"
+androidx-profileinstaller = "1.4.1"
 
 haze = "2.1.0"
 coil = "2.7.0"
@@ -119,6 +122,9 @@ koin-androidxcompose = { group = "io.insert-koin", name = "koin-androidx-compose
 
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junitVersion" }
+androidx-benchmark-macro-junit4 = { group = "androidx.benchmark", name = "benchmark-macro-junit4", version.ref = "androidx-benchmark" }
+androidx-uiautomator = { group = "androidx.test.uiautomator", name = "uiautomator", version.ref = "androidx-uiautomator" }
+androidx-profileinstaller = { group = "androidx.profileinstaller", name = "profileinstaller", version.ref = "androidx-profileinstaller" }
 androidx-espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espressoCore" }
 
 osmopeninghours = { group = "de.westnordost", name = "osm-opening-hours", version.ref = "osmOpeningHours" }
@@ -134,6 +140,8 @@ tests = ["junit"]
 [plugins]
 android-application = { id = "com.android.application", version.ref = "android-gradle-plugin" }
 android-library = { id = "com.android.library", version.ref = "android-gradle-plugin" }
+android-test = { id = "com.android.test", version.ref = "android-gradle-plugin" }
+androidx-baselineprofile = { id = "androidx.baselineprofile", version.ref = "androidx-benchmark" }
 androidx-room3 = { id = "androidx.room3", version.ref = "androidx-room3" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp-gradle-plugin" }
 kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }

@@ -2,6 +2,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.android.application)
+    alias(libs.plugins.androidx.baselineprofile)
 }
 
 android {
@@ -95,6 +96,7 @@ dependencies {
     //Android Jetpack
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.core)
+    implementation(libs.androidx.profileinstaller)
 
     implementation(libs.coil.core)
     implementation(libs.coil.svg)
@@ -142,8 +144,17 @@ dependencies {
     implementation(project(":services:plugins"))
     implementation(project(":core:devicepose"))
 
+    "baselineProfile"(project(":benchmark"))
+
     testImplementation(libs.bundles.tests)
 
     // Uncomment this if you want annoying notifications in your debug builds
     //debugImplementation(libs.leakcanary)
+}
+
+baselineProfile {
+    // Profile is generated on the connected phone and committed under src/personal/generated.
+    automaticGenerationDuringBuild = false
+    saveInSrc = true
+    mergeIntoMain = false
 }
