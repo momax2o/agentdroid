@@ -1,6 +1,7 @@
 package com.mohabfawzy.agentdroid.ai.api
 
 import com.mohabfawzy.agentdroid.ai.model.AssembledMessage
+import com.mohabfawzy.agentdroid.ai.model.ModelUsage
 import com.mohabfawzy.agentdroid.ai.model.Usage
 import java.util.SortedMap
 import java.util.TreeMap
@@ -29,6 +30,7 @@ class MessageAssembler {
 
     private var inputUsage = Usage()
     private var outputTokens = 0L
+    private var iterations: List<UsageIteration> = emptyList()
     private var stopReason: String? = null
     private val blocks: SortedMap<Int, Block> = TreeMap()
     private val broken = linkedSetOf<String>()
@@ -46,21 +48,49 @@ class MessageAssembler {
             is StreamEvent.MessageDelta -> {
                 e.stopReason?.let { stopReason = it }
                 e.outputTokens?.let { outputTokens = it }
+                e.iterations?.let { iterations = it }
             }
             StreamEvent.MessageStop, StreamEvent.Ping, is StreamEvent.Error, is StreamEvent.Unknown -> Unit
         }
         return null
     }
 
+    /** What the stream has reported so far; null before `message_start`. Used for failed turns. */
+    fun usageSoFar(): Usage? {
+        if (model == null) return null
+        return perModelUsage().fold(Usage()) { total, entry -> total + entry.usage }
+    }
+
     fun finish(): AssembledMessage {
         blocks.values.forEach(::seal)
+        val perModel = if (iterations.isEmpty()) emptyList() else perModelUsage()
         return AssembledMessage(
             model = model.orEmpty(),
             content = blocks.values.map { it.done!! },
             stopReason = stopReason,
-            usage = inputUsage.copy(output = outputTokens),
+            usage = perModelUsage().fold(Usage()) { total, entry -> total + entry.usage },
             brokenToolInputs = broken.toSet(),
+            perModelUsage = perModel,
         )
+    }
+
+    /**
+     * With `usage.iterations`, each attempt is billed to the model that ran it and the entries are
+     * summed per model. Without it the top-level usage applies, to the model that answered.
+     */
+    private fun perModelUsage(): List<ModelUsage> {
+        val answering = model.orEmpty()
+        if (iterations.isEmpty()) {
+            // message_start reports output_tokens: 1 as a placeholder; message_delta carries the real count.
+            val output = if (outputTokens > 0) outputTokens else inputUsage.output
+            return listOf(ModelUsage(answering, inputUsage.copy(output = output)))
+        }
+        val sums = linkedMapOf<String, Usage>()
+        for (iteration in iterations) {
+            val key = iteration.model ?: answering
+            sums[key] = (sums[key] ?: Usage()) + iteration.usage
+        }
+        return sums.map { (name, usage) -> ModelUsage(name, usage) }
     }
 
     private fun applyDelta(block: Block, delta: JsonObject): String? {

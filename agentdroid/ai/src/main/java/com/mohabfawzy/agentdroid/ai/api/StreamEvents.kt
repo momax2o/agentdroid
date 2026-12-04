@@ -2,6 +2,7 @@ package com.mohabfawzy.agentdroid.ai.api
 
 import com.mohabfawzy.agentdroid.ai.model.Usage
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -10,14 +11,26 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
 
+/**
+ * One attempt's usage from `message_delta.usage.iterations`. [model] is the model that ran the
+ * attempt; null when the entry names none (the answering model is assumed).
+ */
+data class UsageIteration(val model: String?, val usage: Usage)
+
 sealed interface StreamEvent {
     data class MessageStart(val model: String, val usage: Usage) : StreamEvent
     data class BlockStart(val index: Int, val block: JsonObject) : StreamEvent
     data class BlockDelta(val index: Int, val delta: JsonObject) : StreamEvent
     data class BlockStop(val index: Int) : StreamEvent
-    data class MessageDelta(val stopReason: String?, val outputTokens: Long?) : StreamEvent
+    /** [iterations] is null when `usage.iterations` is absent (or empty): the top-level usage then applies. */
+    data class MessageDelta(
+        val stopReason: String?,
+        val outputTokens: Long?,
+        val iterations: List<UsageIteration>? = null,
+    ) : StreamEvent
     data object MessageStop : StreamEvent
     data object Ping : StreamEvent
+    /** [message] is raw API text and may echo request data: map [type] to an AiError, never surface or store it. */
     data class Error(val type: String, val message: String?) : StreamEvent
 
     /** An event type this build does not know: skipped, never fatal. */
@@ -67,6 +80,7 @@ object StreamEventDecoder {
         "message_delta" -> StreamEvent.MessageDelta(
             stopReason = root.obj("delta")?.string("stop_reason"),
             outputTokens = root.obj("usage")?.long("output_tokens"),
+            iterations = iterationsOf(root.obj("usage")),
         )
         "message_stop" -> StreamEvent.MessageStop
         "ping" -> StreamEvent.Ping
@@ -75,6 +89,12 @@ object StreamEventDecoder {
             StreamEvent.Error(error?.string("type") ?: "error", error?.string("message"))
         }
         else -> null
+    }
+
+    private fun iterationsOf(usage: JsonObject?): List<UsageIteration>? {
+        val entries = (usage?.get("iterations") as? JsonArray)?.mapNotNull { it as? JsonObject }
+        if (entries.isNullOrEmpty()) return null
+        return entries.map { UsageIteration(it.string("model"), usageOf(it)) }
     }
 
     private fun usageOf(usage: JsonObject?): Usage = Usage(

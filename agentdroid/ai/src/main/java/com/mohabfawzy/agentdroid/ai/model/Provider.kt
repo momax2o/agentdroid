@@ -16,6 +16,9 @@ data class Usage(
         Usage(input + o.input, output + o.output, cacheWrite + o.cacheWrite, cacheRead + o.cacheRead)
 }
 
+/** Tokens spent on one model within a turn (a fallback turn has more than one). */
+data class ModelUsage(val model: String, val usage: Usage)
+
 data class ChatRequest(
     val model: String,
     val system: String,
@@ -33,7 +36,13 @@ data class AssembledMessage(
     val stopReason: String?,
     val usage: Usage,
     val brokenToolInputs: Set<String>,
+    /** Per-model usage from `usage.iterations`; empty when the stream carried none. */
+    val perModelUsage: List<ModelUsage> = emptyList(),
 ) {
+    /** Usage per model that did the work. Price each by its own model, never by the requested one. */
+    val usageByModel: List<ModelUsage>
+        get() = perModelUsage.ifEmpty { listOf(ModelUsage(model, usage)) }
+
     /** Text blocks joined, in order. */
     val text: String
         get() = content.filter { it.type == "text" }.joinToString("") { it.string("text").orEmpty() }
