@@ -12,6 +12,17 @@ class IdentityTest {
     }
 
     @Test
+    fun applicationIdMatchesBuildTypeExactly() {
+        val expected = when (BuildConfig.BUILD_TYPE) {
+            "debug" -> "com.mohabfawzy.agentdroid.debug"
+            "release" -> "com.mohabfawzy.agentdroid"
+            "benchmark" -> "com.mohabfawzy.agentdroid.benchmark"
+            else -> error("Unexpected build type ${BuildConfig.BUILD_TYPE}")
+        }
+        assertEquals(expected, BuildConfig.APPLICATION_ID)
+    }
+
+    @Test
     fun versionIsPoc() {
         assertEquals("0.1.0", BuildConfig.VERSION_NAME.substringBefore('-'))
         assertEquals(1, BuildConfig.VERSION_CODE)
