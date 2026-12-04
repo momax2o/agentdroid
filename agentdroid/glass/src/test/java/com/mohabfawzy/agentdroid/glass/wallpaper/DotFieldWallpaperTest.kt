@@ -3,6 +3,7 @@ package com.mohabfawzy.agentdroid.glass.wallpaper
 import android.app.WallpaperManager
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -15,7 +16,7 @@ class DotFieldWallpaperTest {
     @Test
     fun applySetsHomeWallpaper() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val result = DotFieldWallpaper.apply(context)
+        val result = runBlocking { DotFieldWallpaper.apply(context) }
         assertTrue("apply failed: ${result.exceptionOrNull()}", result.isSuccess)
         val shadow = shadowOf(WallpaperManager.getInstance(context))
         assertTrue("system wallpaper bitmap must be set", shadow.getBitmap(WallpaperManager.FLAG_SYSTEM) != null)

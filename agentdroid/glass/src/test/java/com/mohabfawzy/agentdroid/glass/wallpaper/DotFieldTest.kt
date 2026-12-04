@@ -27,18 +27,15 @@ class DotFieldTest {
     @Test
     fun metaTextPassesOnGlassWhereCardsSit() {
         val colors = DefaultGlassColors
-        var worst = Double.MAX_VALUE
         for (i in 0..80) for (j in 0..80) {
             val x = i / 80f
             val y = 0.15f + 0.70f * j / 80f
-            val surface = colors.glassTop.compositeOver(DotField.baseColorPreciseAt(x, y))
+            val surface = colors.glassTop.compositeOver(DotField.baseColorAt(x, y))
             for (token in listOf(colors.textMeta, colors.textSecondary, colors.textPrimary)) {
                 val ratio = contrastRatio(token, surface)
-                if (ratio < worst) worst = ratio
                 assertTrue("contrast $ratio at ($x, $y) for $token", ratio >= 4.5)
             }
         }
-        println("worst contrast on glass: $worst")
     }
 
     @Test
