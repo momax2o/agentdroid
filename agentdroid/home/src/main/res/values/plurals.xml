@@ -20,4 +20,10 @@
         <item quantity="one">Folder %1$s, %2$d app</item>
         <item quantity="other">Folder %1$s, %2$d apps</item>
     </plurals>
+
+    <!-- %1$s is the elapsed text, e.g. "4m". -->
+    <plurals name="agents_worked_for">
+        <item quantity="one">Worked for %1$s · %2$d step</item>
+        <item quantity="other">Worked for %1$s · %2$d steps</item>
+    </plurals>
 </resources>

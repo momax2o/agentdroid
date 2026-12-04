@@ -153,7 +153,10 @@
     <string name="agents_approval_title">Approval needed</string>
     <string name="agents_allow">Allow</string>
     <string name="agents_deny">Deny</string>
-    <string name="agents_worked_for">Worked for %1$s · %2$d steps</string>
+    <string name="agents_worked_for_short">Worked for %1$s</string>
+    <string name="agents_back">Back to agents</string>
+    <string name="agents_from_you">You</string>
+    <string name="agents_dismiss_notice">Dismiss</string>
     <string name="agents_failed_send">Couldn\'t send. Try again.</string>
     <string name="agents_failed_stop">Couldn\'t stop %1$s. Try again.</string>
     <string name="agents_open_thread">Open %1$s</string>

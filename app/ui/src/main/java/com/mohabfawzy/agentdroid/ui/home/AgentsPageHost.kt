@@ -1,12 +1,24 @@
 package com.mohabfawzy.agentdroid.ui.home
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import com.mohabfawzy.agentdroid.home.agents.AgentsPage
+import com.mohabfawzy.agentdroid.home.seams.AgentSource
+import org.koin.compose.koinInject
 
-/** Plan 3 Task 8 replaces this stub with the Agents page (list, thread, Tell bar). */
+/**
+ * The Agents page: reads the [AgentSource] from Koin and holds Send, Allow and Deny on Home's
+ * undo queue. The thread opens as an overlay inside the page. Whether the source is connected is
+ * the source's business: `HomeVM` already tells it when Agents or Today is on screen and resumed.
+ */
 @Composable
 fun AgentsPageHost(listState: LazyListState, modifier: Modifier) {
-    Box(modifier)
+    AgentsPage(
+        source = koinInject<AgentSource>(),
+        queue = LocalUndoQueue.current,
+        undoTimeoutMillis = LocalUndoTimeoutMillis.current,
+        listState = listState,
+        modifier = modifier,
+    )
 }

@@ -12,6 +12,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsToggleable
 import androidx.compose.ui.test.assertWidthIsAtLeast
@@ -256,6 +257,23 @@ class GlassControlsTest {
         assertEquals(48f, bounds.height.value, 0.5f)
         node.performClick()
         assertEquals(1, clicks)
+    }
+
+    @Test
+    fun disabledIconButtonKeepsItsTargetAndIgnoresTaps() {
+        var clicks = 0
+        rule.setContent {
+            GlassTheme(reduceMotion = false, arabic = false) {
+                GlassIconButton(GlassIcons.Up, "Send", { clicks++ }, enabled = false)
+            }
+        }
+        val node = rule.onNodeWithContentDescription("Send")
+        val bounds = node.getBoundsInRoot()
+        assertEquals(48f, bounds.width.value, 0.5f)
+        assertEquals(48f, bounds.height.value, 0.5f)
+        node.assertIsNotEnabled()
+        node.performClick()
+        assertEquals(0, clicks)
     }
 
     @Test
