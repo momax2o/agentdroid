@@ -13,6 +13,7 @@
     <exclude domain="file" path="datastore/agentdroid_settings.preferences_pb.tmp" />
     <exclude domain="file" path="datastore/agentdroid_settings.json" />
     <exclude domain="file" path="datastore/agentdroid_settings.json.tmp" />
+    <exclude domain="file" path="datastore/agentdroid_settings.json.bak" />
     <exclude domain="file" path="datastore/agentdroid_settings.pb" />
     <exclude domain="file" path="datastore/agentdroid_settings.pb.tmp" />
     <exclude domain="sharedpref" path="agentdroid_secrets.xml" />

@@ -26,11 +26,12 @@ object AgentdroidStorage {
      * Every file shape a DataStore named [DATASTORE_NAME] can use, plus the
      * `.tmp` file DataStore writes before an atomic rename: preferences
      * (`.preferences_pb`), typed JSON (`.json`, as upstream's settings use)
-     * and typed protobuf (`.pb`). Paths are relative to `files/`.
+     * and typed protobuf (`.pb`). Also `.json.bak`, the copy AgentdroidPrefs
+     * keeps of an unreadable settings file. Paths are relative to `files/`.
      */
-    val DATASTORE_FILES: List<String> = listOf(".preferences_pb", ".json", ".pb")
-        .flatMap { listOf(it, "$it.tmp") }
-        .map { "$DATASTORE_DIR/$DATASTORE_NAME$it" }
+    val DATASTORE_FILES: List<String> = (
+        listOf(".preferences_pb", ".json", ".pb").flatMap { listOf(it, "$it.tmp") } + ".json.bak"
+        ).map { "$DATASTORE_DIR/$DATASTORE_NAME$it" }
 
     /** The secrets SharedPreferences file and its `.bak` backup copy. */
     val SECRETS_FILES: List<String> = listOf("$SECRETS_PREFS.xml", "$SECRETS_PREFS.xml.bak")

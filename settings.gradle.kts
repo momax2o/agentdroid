@@ -30,6 +30,8 @@ include(":core:applock")
 include(":agentdroid:core")
 include(":agentdroid:safemode")
 include(":agentdroid:glass")
+include(":agentdroid:data")
+include(":agentdroid:home")
 
 include(":data:appshortcuts")
 include(":data:customattrs")

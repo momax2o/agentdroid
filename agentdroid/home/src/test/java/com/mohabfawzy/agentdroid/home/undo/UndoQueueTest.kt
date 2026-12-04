@@ -1,0 +1,123 @@
+package com.mohabfawzy.agentdroid.home.undo
+
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class UndoQueueTest {
+    private var clock = 1_000L
+    private val log = mutableListOf<String>()
+    private fun queue(canCommit: () -> Boolean = { true }) = UndoQueue({ clock }, canCommit)
+
+    @Test
+    fun offerPublishesPendingWithExpiry() = runBlocking {
+        val q = queue()
+        val id = q.offer("Maps removed", 5_000, setOf("k1")) { log += "c1" }
+        val p = q.current.value
+        assertNotNull(p)
+        assertEquals(id, p!!.id)
+        assertEquals("Maps removed", p.label)
+        assertEquals(6_000L, p.expiresAtMillis)
+        assertEquals(setOf("k1"), p.hiddenKeys)
+        assertEquals(emptyList<String>(), log)
+    }
+
+    @Test
+    fun undoNeverCommits() = runBlocking {
+        val q = queue()
+        val id = q.offer("x", 5_000, setOf("k")) { log += "committed" }
+        q.undo(id)
+        assertNull(q.current.value)
+        q.expire(id) // a late expiry for the dropped offer does nothing
+        assertEquals(emptyList<String>(), log)
+    }
+
+    @Test
+    fun undoOfAnotherIdKeepsTheCurrentOffer() = runBlocking {
+        val q = queue()
+        val id = q.offer("x", 5_000, emptySet()) { log += "committed" }
+        q.undo(id + 100)
+        assertEquals(id, q.current.value?.id)
+        assertEquals(emptyList<String>(), log)
+    }
+
+    @Test
+    fun expireCommitsOnce() = runBlocking {
+        val q = queue()
+        val id = q.offer("x", 5_000, emptySet()) { log += "committed" }
+        q.expire(id)
+        assertEquals(listOf("committed"), log)
+        assertNull(q.current.value)
+        q.expire(id)
+        assertEquals(listOf("committed"), log)
+    }
+
+    @Test
+    fun expireOfAStaleIdDoesNotCommitTheCurrentOffer() = runBlocking {
+        val q = queue()
+        val first = q.offer("one", 5_000, emptySet()) { log += "c1" }
+        val second = q.offer("two", 5_000, emptySet()) { log += "c2" }
+        assertEquals(listOf("c1"), log)
+        q.expire(first)
+        assertEquals(listOf("c1"), log)
+        assertEquals(second, q.current.value?.id)
+    }
+
+    @Test
+    fun secondOfferCommitsFirst() = runBlocking {
+        val q = queue()
+        val first = q.offer("one", 5_000, setOf("a")) { log += "c1" }
+        val second = q.offer("two", 5_000, setOf("b")) { log += "c2" }
+        assertEquals(listOf("c1"), log)
+        assertNotEquals(first, second)
+        assertEquals(second, q.current.value?.id)
+        assertEquals(setOf("b"), q.current.value?.hiddenKeys)
+        q.expire(second)
+        assertEquals(listOf("c1", "c2"), log)
+    }
+
+    @Test
+    fun heldSendIsDroppedWhenCommitRefused() = runBlocking {
+        var allowed = true
+        val q = queue(canCommit = { allowed })
+        val id = q.offer("Sending", 5_000, emptySet()) { log += "sent" }
+        allowed = false // Home left the screen, or the phone locked, during the hold
+        q.expire(id)
+        assertEquals("a refused commit must not run", emptyList<String>(), log)
+        assertNull("it is gone, as if Undo was pressed", q.current.value)
+        allowed = true
+        q.expire(id)
+        assertEquals("and it never comes back", emptyList<String>(), log)
+    }
+
+    @Test
+    fun commitIsCheckedWhenThePreviousOfferIsDisplacedToo() = runBlocking {
+        var allowed = false
+        val q = queue(canCommit = { allowed })
+        q.offer("one", 5_000, emptySet()) { log += "c1" }
+        val second = q.offer("two", 5_000, emptySet()) { log += "c2" } // displaces "one" while refused
+        assertEquals("the displaced offer is dropped, not committed", emptyList<String>(), log)
+        allowed = true
+        q.expire(second)
+        assertEquals(listOf("c2"), log)
+    }
+
+    @Test
+    fun commitIsAllowedWhenThePolicySaysYes() = runBlocking {
+        val q = queue(canCommit = { true })
+        val id = q.offer("x", 5_000, emptySet()) { log += "committed" }
+        q.expire(id)
+        assertEquals(listOf("committed"), log)
+    }
+
+    @Test
+    fun timeoutNeverBelowFiveSeconds() {
+        assertEquals(5_000L, undoTimeoutMillis(3_000))
+        assertEquals(9_000L, undoTimeoutMillis(9_000))
+        assertEquals(5_000L, undoTimeoutMillis(5_000))
+        assertEquals(5_000L, undoTimeoutMillis(0))
+    }
+}

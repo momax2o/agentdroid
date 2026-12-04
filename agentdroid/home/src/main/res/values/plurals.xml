@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The argument is the waiting count's own text, e.g. "3 things". -->
+    <plurals name="home_greeting_waiting">
+        <item quantity="one">%1$s needs you</item>
+        <item quantity="other">%1$s need you</item>
+    </plurals>
+
+    <plurals name="home_waiting_count">
+        <item quantity="one">%1$d thing</item>
+        <item quantity="other">%1$d things</item>
+    </plurals>
+
+    <plurals name="home_waiting_stale">
+        <item quantity="one">updated %1$d min ago</item>
+        <item quantity="other">updated %1$d min ago</item>
+    </plurals>
+
+    <plurals name="home_folder_a11y">
+        <item quantity="one">Folder %1$s, %2$d apps</item>
+        <item quantity="other">Folder %1$s, %2$d apps</item>
+    </plurals>
+</resources>
