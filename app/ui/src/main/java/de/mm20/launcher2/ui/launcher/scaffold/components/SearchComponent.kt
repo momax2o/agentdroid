@@ -22,6 +22,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mohabfawzy.agentdroid.ui.drawer.ProvideAddToHome
+import kotlinx.coroutines.flow.StateFlow
 import de.mm20.launcher2.ui.launcher.scaffold.LauncherScaffoldState
 import de.mm20.launcher2.ui.launcher.search.SearchColumn
 import de.mm20.launcher2.ui.launcher.search.SearchVM
@@ -31,6 +32,8 @@ internal class SearchComponent(
     private val openKeyboard: Boolean = true,
     /** Agentdroid: the search page is the app drawer (R25): For now, A-Z sections, a scrubber. */
     private val drawerLayout: Boolean = false,
+    /** Agentdroid: Home's held removals, so the drawer never calls a held app "On Home". */
+    private val heldHomeKeys: StateFlow<Set<String>>? = null,
 ) : ScaffoldComponent() {
 
     private val lazyListState = LazyListState()
@@ -112,7 +115,7 @@ internal class SearchComponent(
                 )
             }
             // Agentdroid (R26): the drawer's app menu offers "Add to Home" instead of the star.
-            if (drawerLayout) ProvideAddToHome(column) else column()
+            if (drawerLayout) ProvideAddToHome(heldHomeKeys, column) else column()
         }
     }
 

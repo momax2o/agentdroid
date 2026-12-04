@@ -5,6 +5,7 @@ import com.mohabfawzy.agentdroid.data.AgentdroidData
 import com.mohabfawzy.agentdroid.data.AgentdroidPrefs
 import com.mohabfawzy.agentdroid.data.HomeItem
 import com.mohabfawzy.agentdroid.data.HomeLayout
+import com.mohabfawzy.agentdroid.data.HomeSettings
 import de.mm20.launcher2.preferences.WidgetScreenTarget
 import de.mm20.launcher2.widgets.MusicWidget
 import de.mm20.launcher2.widgets.WeatherWidget
@@ -75,8 +76,11 @@ class HomeSeederTest {
         hidden: Set<String> = emptySet(),
         widgets: FakeWidgets = FakeWidgets(),
         layout: HomeLayout = HomeLayout(),
+        dockSize: Int = 4,
     ): Setup {
-        val prefs = AgentdroidPrefs(FakeAgentdroidStore(AgentdroidData(layout = layout)))
+        val prefs = AgentdroidPrefs(
+            FakeAgentdroidStore(AgentdroidData(settings = HomeSettings(dockSize = dockSize), layout = layout)),
+        )
         val seeder = HomeSeeder(
             prefs = prefs,
             widgets = widgets,
@@ -107,6 +111,47 @@ class HomeSeederTest {
             layout.dockKeys(),
         )
         assertEquals(listOf(0, 1, 2, 3), layout.dock.map { it.position })
+    }
+
+    /** R8: with a dock of 5, the fifth slot takes the first favourite that isn't already used. */
+    @Test
+    fun aDockOfFiveTakesTheFirstUnusedFavouriteInItsFifthSlot() = runBlocking {
+        val s = setup(
+            defaults = listOf(dial, sms, camera, browser),
+            // The dialler is a favourite too, but already in the dock: Maps is the first unused one.
+            favorites = listOf(key("dialer"), key("maps"), key("alpha")),
+            dockSize = 5,
+        )
+        s.seeder.seedIfNeeded(phoneApps)
+        val layout = s.prefs.layout.first()
+        assertEquals(
+            listOf(key("dialer"), key("sms"), key("camera"), key("browser"), key("maps")),
+            layout.dockKeys(),
+        )
+        assertEquals(listOf(0, 1, 2, 3, 4), layout.dock.map { it.position })
+        assertFalse("a dock app is not on the grid too", key("maps") in layout.gridKeys())
+    }
+
+    @Test
+    fun aDockOfFourTakesNoFavourite() = runBlocking {
+        val s = setup(defaults = listOf(dial, sms, camera, browser), favorites = listOf(key("maps")), dockSize = 4)
+        s.seeder.seedIfNeeded(phoneApps)
+        assertEquals(
+            listOf(key("dialer"), key("sms"), key("camera"), key("browser")),
+            s.prefs.layout.first().dockKeys(),
+        )
+    }
+
+    @Test
+    fun aDockOfFiveSkipsAHiddenFavourite() = runBlocking {
+        val s = setup(
+            defaults = listOf(dial, sms, camera, browser),
+            favorites = listOf(key("maps"), key("alpha")),
+            hidden = setOf(key("maps")),
+            dockSize = 5,
+        )
+        s.seeder.seedIfNeeded(phoneApps)
+        assertEquals(key("alpha"), s.prefs.layout.first().dockKeys().last())
     }
 
     @Test

@@ -409,6 +409,47 @@ class AppsGridPageTest {
         }
     }
 
+    /** M11: a take-out with no free cell says so instead of failing silently. */
+    @Test
+    fun boundFolderSheetSaysWhenThereIsNoRoomToTakeOut() {
+        val grid = size
+        val fillers = buildList {
+            for (y in 0 until grid.rows) for (x in 0 until grid.columns) {
+                if (x != 0 || y != 0) add(GridEntry("z$x-$y", 0, x, y, item = HomeItem.App("app://z$x-$y")))
+            }
+        }
+        val full = HomeLayout(
+            grid = folderLayout.grid + fillers,
+            folders = listOf(FolderEntry("f1", "Work", listOf("app://a", "app://b", "app://c"))),
+            seeded = true,
+        )
+        var layout by mutableStateOf(full)
+        var noRoom = 0
+        setGrid(
+            resolve(layout),
+            editMode = true,
+            cells = folderCells,
+            folderSheet = { folder, edit, dismiss ->
+                BoundFolderSheet(
+                    folder = folder,
+                    editMode = edit,
+                    updateLayout = { transform -> layout = transform(layout) },
+                    appPages = { 1 },
+                    onDismiss = dismiss,
+                    appCell = folderCells.app,
+                    onNoRoom = { noRoom++ },
+                )
+            },
+        )
+        rule.onNodeWithContentDescription("Folder Work, 3 apps").performClick()
+        rule.onNodeWithContentDescription("app://b").performClick()
+        rule.onNodeWithText("Take out of folder").performClick()
+        rule.runOnIdle {
+            assertEquals("the owner is told", 1, noRoom)
+            assertEquals("and nothing moved", full, layout)
+        }
+    }
+
     @Test
     fun pageTouchesAreMadeRelativeToThePaddedGrid() {
         // 360x600 page, system insets of 10dp top and bottom, 16dp sides: grid 328x580.

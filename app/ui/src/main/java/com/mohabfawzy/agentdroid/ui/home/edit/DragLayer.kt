@@ -52,6 +52,7 @@ import com.mohabfawzy.agentdroid.home.layout.GridSize
 import com.mohabfawzy.agentdroid.home.layout.ResolvedHome
 import com.mohabfawzy.agentdroid.home.layout.ResolvedItem
 import com.mohabfawzy.agentdroid.home.layout.apply
+import com.mohabfawzy.agentdroid.home.undo.undoRemovedLabel
 import com.mohabfawzy.agentdroid.ui.home.cellAt
 import de.mm20.launcher2.search.Application
 import kotlinx.coroutines.delay
@@ -304,7 +305,7 @@ private suspend fun remove(source: DragSource, resolved: ResolvedHome<Applicatio
             is ResolvedItem.Folder -> item.folder.label
             is ResolvedItem.Stack -> context.getString(HomeR.string.home_stack_name)
         }
-        return context.getString(HomeR.string.home_undo_removed, label)
+        return context.resources.undoRemovedLabel(label)
     }
     when (source) {
         is DragSource.Grid -> {

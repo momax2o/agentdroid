@@ -1,5 +1,6 @@
 package com.mohabfawzy.agentdroid.ui.drawer
 
+import com.mohabfawzy.agentdroid.data.DockEntry
 import com.mohabfawzy.agentdroid.data.GridEntry
 import com.mohabfawzy.agentdroid.data.HomeItem
 import com.mohabfawzy.agentdroid.data.HomeLayout
@@ -31,11 +32,12 @@ class AddToHomeTest {
     }
 
     private var ids = 0
-    private fun adder(store: FakeStore, pages: Int = 1, known: Boolean = true) = HomeAdder(
+    private fun adder(store: FakeStore, pages: Int = 1, known: Boolean = true, held: Set<String> = emptySet()) = HomeAdder(
         currentLayout = { if (known) store.layout else null },
         knownPages = { if (known) pages else null },
         commit = { build -> store.commit { build(it, pages) } },
         newId = { "id${ids++}" },
+        held = { held },
     )
 
     private fun full(page: Int = 0): List<GridEntry> = buildList {
@@ -128,5 +130,36 @@ class AddToHomeTest {
         val controller = HomeAddController(AgentdroidPrefs(store), CoroutineScope(Dispatchers.Unconfined))
         assertFalse(controller.adder.add("app://new"))
         assertEquals(layout, store.current.layout)
+    }
+
+    // --- Gate M10: an app whose removal is held is not "On Home" ---
+
+    @Test
+    fun anAppHeldForRemovalIsNotOnHome() {
+        val layout = HomeLayout(
+            dock = listOf(DockEntry(0, HomeItem.App("app://dock"))),
+            grid = listOf(GridEntry("a", 0, 0, 0, item = HomeItem.App("app://one"))),
+            seeded = true,
+        )
+        val store = MemoryStore(AgentdroidData(layout = layout))
+        val held = MutableStateFlow<Set<String>>(emptySet())
+        val controller = HomeAddController(AgentdroidPrefs(store), CoroutineScope(Dispatchers.Unconfined), held)
+        assertEquals(setOf("app://dock", "app://one"), controller.keysOnHome.value)
+        held.value = setOf("a", "dock:0")
+        assertEquals(emptySet<String>(), controller.keysOnHome.value)
+        held.value = emptySet()
+        assertEquals("Undo puts it back on Home", setOf("app://dock", "app://one"), controller.keysOnHome.value)
+    }
+
+    @Test
+    fun addingAnAppHeldForRemovalPlacesItAgain() {
+        val store = FakeStore(
+            HomeLayout(grid = listOf(GridEntry("a", 0, 0, 0, item = HomeItem.App("app://one"))), seeded = true),
+        )
+        assertTrue(adder(store, held = setOf("a")).add("app://one"))
+        val placed = store.layout.grid.filter { it.item == HomeItem.App("app://one") }
+        assertEquals("a second place, next to the held one", 2, placed.size)
+        // The held cell still counts as taken: the new one is the next free cell.
+        assertEquals(listOf(0, 1, 0), placed.single { it.id != "a" }.let { listOf(it.page, it.x, it.y) })
     }
 }

@@ -282,6 +282,7 @@ abstract class SharedLauncherActivity(
                                         reverse = false,
                                         openKeyboard = searchBarAutofocus,
                                         drawerLayout = true,
+                                        heldHomeKeys = homeComponent.heldKeys,
                                     )
 
                                     // Agentdroid (R4): Home's gesture table is fixed. Swipe left

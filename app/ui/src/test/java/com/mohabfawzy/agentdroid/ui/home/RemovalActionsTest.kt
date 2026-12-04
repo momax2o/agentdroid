@@ -5,6 +5,7 @@ import com.mohabfawzy.agentdroid.data.FolderEntry
 import com.mohabfawzy.agentdroid.data.GridEntry
 import com.mohabfawzy.agentdroid.data.HomeItem
 import com.mohabfawzy.agentdroid.data.HomeLayout
+import com.mohabfawzy.agentdroid.home.layout.setDock
 import com.mohabfawzy.agentdroid.home.undo.UndoQueue
 import com.mohabfawzy.agentdroid.ui.home.edit.RemovalActions
 import de.mm20.launcher2.widgets.AppWidget
@@ -13,11 +14,15 @@ import de.mm20.launcher2.widgets.MusicWidget
 import de.mm20.launcher2.widgets.WeatherWidget
 import de.mm20.launcher2.widgets.Widget
 import de.mm20.launcher2.widgets.WidgetRepository
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -79,19 +84,29 @@ class RemovalActionsTest {
         val repo: FakeRepository,
         initialLayout: HomeLayout,
         now: () -> Long,
+        canCommit: () -> Boolean = { true },
+        /** Awaited inside every layout write, to hold a commit open. */
+        val writeGate: CompletableDeferred<Unit>? = null,
     ) {
         var layout = initialLayout
         val released = mutableListOf<Int>()
-        val queue = UndoQueue(now)
+        val queue = UndoQueue(now, canCommit)
         val actions = RemovalActions(
             undo = queue,
             timeoutMillis = 5_000,
-            updateLayout = { transform -> layout = transform(layout) },
+            updateLayout = { transform ->
+                writeGate?.await()
+                layout = transform(layout)
+            },
             deletion = WidgetDeletion(repo, { released += it }),
+            currentLayout = { layout },
         )
     }
 
-    private fun harness() = Harness(FakeRepository(rows), original) { clock }
+    private fun harness(
+        canCommit: () -> Boolean = { true },
+        writeGate: CompletableDeferred<Unit>? = null,
+    ) = Harness(FakeRepository(rows), original, { clock }, canCommit, writeGate)
 
     private fun Harness.pending(): UndoQueue.Pending = queue.current.value ?: error("nothing is held")
 
@@ -219,5 +234,83 @@ class RemovalActionsTest {
         assertEquals(original, h.layout)
         h.queue.expire(h.pending().id)
         assertEquals(listOf(0), h.layout.dock.map { it.position })
+    }
+
+    // --- Gate fixes ---
+
+    /** I2: "Leave this slot empty", then a pick into the slot during the hold: the pick stays. */
+    @Test
+    fun aPickDuringTheHoldSurvivesTheLeaveEmptyCommit() = runBlocking {
+        val h = harness()
+        h.actions.clearDockSlot(2, "Camera removed")
+        val offer = h.pending()
+        // The owner picks Maps into the slot while the removal is held.
+        h.layout = h.layout.setDock(2, HomeItem.App("app://maps:main"))
+        h.queue.expire(offer.id)
+        assertEquals(HomeItem.App("app://maps:main"), h.layout.dock.single { it.position == 2 }.item)
+        assertEquals("the other slot is untouched", HomeItem.App("app://dial:main"), h.layout.dock.single { it.position == 0 }.item)
+    }
+
+    @Test
+    fun leaveEmptyStillEmptiesAnUnchangedSlot() = runBlocking {
+        val h = harness()
+        h.actions.clearDockSlot(2, "Camera removed")
+        h.queue.expire(h.pending().id)
+        assertTrue(h.layout.dock.none { it.position == 2 })
+    }
+
+    /** 6a M3: a grid stack removed from its menu hides its grid entry too, so its block goes. */
+    @Test
+    fun removeStackHidesTheGridEntryOfAGridStack() = runBlocking {
+        val h = harness()
+        h.actions.removeStack(stackA.toString(), "Widget stack removed")
+        val keys = h.pending().hiddenKeys
+        assertTrue("the grid entry", "e-a" in keys)
+        assertTrue("the stack", stackA.toString() in keys)
+        assertTrue("its widgets", keys.containsAll(setOf(weather.id.toString(), external.id.toString())))
+        h.queue.expire(h.pending().id)
+        assertTrue(entryA !in h.layout.grid)
+    }
+
+    @Test
+    fun removeStackOnTodayHidesNoGridEntry() = runBlocking {
+        val h = harness()
+        val todayOnly = UUID.randomUUID().toString()
+        h.layout = h.layout.copy(today = h.layout.today + todayOnly)
+        h.actions.removeStack(todayOnly, "Widget stack removed")
+        assertEquals(setOf(todayOnly), h.pending().hiddenKeys)
+    }
+
+    /** I1: the removed item stays hidden while its commit's write is in flight. */
+    @Test
+    fun keysStayHiddenWhileTheLayoutWriteIsInFlight() = runBlocking {
+        val gate = CompletableDeferred<Unit>()
+        val h = harness(writeGate = gate)
+        h.actions.removeGridEntry(entryApp, "App removed")
+        val id = h.pending().id
+        val commit = launch(start = CoroutineStart.UNDISPATCHED) { h.queue.expire(id) }
+        assertNull("the toast has gone", h.queue.current.value)
+        assertEquals("but the icon is still hidden", setOf("e-app"), h.queue.hiddenKeys.value)
+        gate.complete(Unit)
+        commit.join()
+        assertTrue(entryApp !in h.layout.grid)
+        assertEquals(emptySet<String>(), h.queue.hiddenKeys.value)
+    }
+
+    /** M2: a Home removal commits even if Home was left (paused, or the phone locked) during the hold. */
+    @Test
+    fun aRemovalCommitsWhenHomeWasLeftDuringTheHold() = runBlocking {
+        val h = harness(canCommit = { false })
+        h.actions.removeGridEntry(entryApp, "App removed")
+        h.queue.expire(h.pending().id)
+        assertFalse("not brought back", entryApp in h.layout.grid)
+    }
+
+    @Test
+    fun aRemovalDisplacedWhileHomeWasLeftStillCommits() = runBlocking {
+        val h = harness(canCommit = { false })
+        h.actions.removeGridEntry(entryApp, "App removed")
+        h.actions.removeGridEntry(entryFolder, "Folder removed")
+        assertFalse(entryApp in h.layout.grid)
     }
 }

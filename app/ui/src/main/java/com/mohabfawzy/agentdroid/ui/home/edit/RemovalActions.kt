@@ -14,23 +14,29 @@ import kotlinx.coroutines.withContext
 
 /**
  * Every removal on Home (R20, R32), as one held action on [undo]: the item is hidden at
- * once (`UndoQueue.Pending.hiddenKeys`), and only when the hold runs out is the layout
+ * once (`UndoQueue.hiddenKeys`), and only when the hold runs out is the layout
  * changed, its widget rows deleted and its AppWidget IDs released ([deletion]). Undo
  * therefore needs no repair: nothing was touched. A second removal commits the first
  * (the queue's rule), so there is never more than one hold.
  *
  * What each removal hides, by the keys the page composables read from `LocalHiddenKeys`:
- * a grid entry its entry ID; a stack the stack ID and each widget ID; a widget its ID;
- * a dock slot `"dock:<position>"`.
+ * a grid entry its entry ID; a stack the stack ID, each widget ID and, on a Your apps page,
+ * its grid entry's ID (so the block goes, not just its widgets); a widget its ID; a dock
+ * slot `"dock:<position>"`. The queue keeps them hidden until the commit has returned.
+ *
+ * Every removal is offered with [UndoQueue.OnLeave.Commit]: leaving Home (or locking the
+ * phone) during the hold commits it rather than bringing the item back.
  *
  * [updateLayout] must finish the write before it returns, so a commit never deletes the
- * rows of a stack the layout still shows.
+ * rows of a stack the layout still shows. [currentLayout] is the stored layout, read when
+ * a removal is offered.
  */
 class RemovalActions(
     private val undo: UndoQueue,
     private val timeoutMillis: Long,
     private val updateLayout: suspend ((HomeLayout) -> HomeLayout) -> Unit,
     private val deletion: WidgetDeletion,
+    private val currentLayout: suspend () -> HomeLayout,
 ) {
     /**
      * An app, folder or stack on a Your apps page. A folder's record goes with its last
@@ -57,8 +63,11 @@ class RemovalActions(
      * A widget stack wherever it sits (Today, or one block on a Your apps page): the stack
      * menu knows the stack, not the grid entry that holds it.
      */
-    suspend fun removeStack(stackId: String, label: String) {
-        offer(label, stackKeys(stackId)) {
+    suspend fun removeStack(stackId: String, label: String) = withContext(NonCancellable) {
+        val gridEntryIds = currentLayout().grid
+            .filter { (it.item as? HomeItem.Stack)?.stackId == stackId }
+            .map { it.id }
+        offer(label, stackKeys(stackId) + gridEntryIds) {
             updateLayout { it.withoutStack(stackId) }
             deletion.deleteStack(stackId)
         }
@@ -75,10 +84,17 @@ class RemovalActions(
         }
     }
 
-    /** Empties dock slot [position] ("Leave this slot empty"). */
-    suspend fun clearDockSlot(position: Int, label: String) {
+    /**
+     * Empties dock slot [position] ("Leave this slot empty"). The slot is position-based, so
+     * the commit is compare-and-set: it empties the slot only if it still holds the item that
+     * was removed. Something put there during the hold (a pick in the Replace sheet) stays.
+     */
+    suspend fun clearDockSlot(position: Int, label: String) = withContext(NonCancellable) {
+        val removed = currentLayout().dockItemAt(position)
         offer(label, setOf("dock:$position")) {
-            updateLayout { it.setDock(position, null) }
+            updateLayout { layout ->
+                if (removed != null && layout.dockItemAt(position) == removed) layout.setDock(position, null) else layout
+            }
         }
     }
 
@@ -87,10 +103,12 @@ class RemovalActions(
 
     /** Non-cancellable: the offer commits the previous hold, and that must finish. */
     private suspend fun offer(label: String, hidden: Set<String>, commit: suspend () -> Unit) {
-        withContext(NonCancellable) { undo.offer(label, timeoutMillis, hidden, commit) }
+        withContext(NonCancellable) { undo.offer(label, timeoutMillis, hidden, UndoQueue.OnLeave.Commit, commit) }
     }
 }
 
 private fun HomeLayout.withoutStack(stackId: String): HomeLayout =
     grid.filter { (it.item as? HomeItem.Stack)?.stackId == stackId }
         .fold(layoutWithoutTodayStack(stackId)) { layout, entry -> layout.layoutWithoutGridEntry(entry.id) }
+
+private fun HomeLayout.dockItemAt(position: Int): HomeItem? = dock.firstOrNull { it.position == position }?.item

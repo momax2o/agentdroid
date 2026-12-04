@@ -5,6 +5,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
@@ -15,6 +18,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasNoClickAction
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
@@ -98,7 +103,7 @@ class HomeDockTest {
     /**
      * The dock has no labels under icons (F20), so its TalkBack descriptions carry
      * the names: a folder reads "Folder <label>, <n> apps" in full however long the
-     * label is, and an empty slot reads "Choose for this slot". At 2x font scale
+     * label is, and an empty slot reads "Empty dock slot" (outside edit mode). At 2x font scale
      * nothing may spill out of the dock and every cell keeps its description.
      */
     @Test
@@ -159,15 +164,42 @@ class HomeDockTest {
         assertEquals(
             listOf(
                 "Folder Work and travel and more, 2 apps",
-                "Choose for this slot",
+                "Empty dock slot",
                 "Search",
                 "Folder Work and travel and more, 2 apps",
-                "Choose for this slot",
+                "Empty dock slot",
             ),
             dockDescriptions(),
         )
         // No text is drawn in the dock: the folder has no visible label.
         rule.onAllNodes(hasAnyAncestor(hasTestTag(HomeDockTag)) and hasTextAction()).assertCountEquals(0)
+    }
+
+    /**
+     * Gate M6: outside edit mode an empty slot does nothing on a tap, so it must not claim an
+     * action: it reads "Empty dock slot" and has no click. In edit mode it reads "Choose for
+     * this slot" and a tap opens the Replace sheet.
+     */
+    @Test
+    fun anEmptySlotClaimsAnActionOnlyInEditMode() {
+        var editMode by mutableStateOf(false)
+        var chosen = 0
+        rule.setContent {
+            GlassTheme(reduceMotion = true) {
+                Box(Modifier.size(64.dp)) {
+                    DockSlot(item = null, editMode = editMode, onChooseEmpty = { chosen++ })
+                }
+            }
+        }
+        rule.onAllNodesWithContentDescription("Choose for this slot").assertCountEquals(0)
+        rule.onNodeWithContentDescription("Empty dock slot").assert(hasNoClickAction())
+        rule.onNodeWithContentDescription("Empty dock slot").performClick()
+        rule.runOnIdle { assertEquals(0, chosen) }
+
+        editMode = true
+        rule.onAllNodesWithContentDescription("Empty dock slot").assertCountEquals(0)
+        rule.onNodeWithContentDescription("Choose for this slot").assert(hasClickAction()).performClick()
+        rule.runOnIdle { assertEquals(1, chosen) }
     }
 
     private fun hasTextAction() =

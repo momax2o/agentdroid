@@ -248,7 +248,7 @@ private fun DockOrb(
 /**
  * One dock slot: the app's icon (no label, F20), a folder tile, or, when the
  * slot is empty, an outlined 48dp tile that opens the Replace sheet in edit
- * mode. Icons are min(56dp, cell - 8dp).
+ * mode (and has no tap action outside it). Icons are min(56dp, cell - 8dp).
  *
  * With [onEditTap] set, a tap on any slot in [editMode] (app, folder or empty) calls it and
  * launches nothing, like the grid's [EditTapGuard]; the Replace sheet is the way to change
@@ -323,9 +323,15 @@ private fun FolderDockIcon(
     if (open) HomeFolderSheet(folder = folder, editMode = editMode, onDismiss = { open = false })
 }
 
+/**
+ * An empty dock slot. In edit mode it reads "Choose for this slot" and a tap opens the
+ * Replace sheet. Outside edit mode it does nothing on a tap, so it claims no action: it
+ * reads "Empty dock slot" (gate M6). Edit mode, entered by long-press or the menus, is how
+ * it is filled.
+ */
 @Composable
 private fun EmptySlot(editMode: Boolean, onChooseEmpty: () -> Unit) {
-    val label = stringResource(HomeR.string.home_replace_title_empty)
+    val label = stringResource(if (editMode) HomeR.string.home_replace_title_empty else HomeR.string.home_dock_empty_slot)
     val shape = GlassTheme.shapes.icon
     IconTile(
         modifier = Modifier

@@ -71,6 +71,7 @@ import com.mohabfawzy.agentdroid.home.seams.ArtifactSource
 import com.mohabfawzy.agentdroid.home.seams.ArtifactSurface
 import com.mohabfawzy.agentdroid.home.seams.PinnedArtifact
 import com.mohabfawzy.agentdroid.home.undo.UndoQueue
+import com.mohabfawzy.agentdroid.home.undo.undoRemovedLabel
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -101,7 +102,7 @@ fun ArtifactsPage(
     modifier: Modifier = Modifier,
 ) {
     val pinned by source.pinned.collectAsState(initial = null)
-    val held by queue.current.collectAsState()
+    val held by queue.hiddenKeys.collectAsState()
     val scope = rememberCoroutineScope()
     val resources = LocalResources.current
     var notice by remember { mutableStateOf<String?>(null) }
@@ -117,7 +118,7 @@ fun ArtifactsPage(
     }
     if (all == null) return
 
-    val hidden = (held?.hiddenKeys ?: emptySet()) + unpinning
+    val hidden = held + unpinning
     val shown = all.filter { it.id !in hidden }
     ArtifactsContent(
         pinned = shown,
@@ -127,7 +128,7 @@ fun ArtifactsPage(
         onUnpin = { id ->
             val artifact = all.firstOrNull { it.id == id } ?: return@ArtifactsContent
             notice = null
-            val label = resources.getString(R.string.home_undo_removed, artifact.title)
+            val label = resources.undoRemovedLabel(artifact.title)
             scope.launch {
                 withContext(NonCancellable) {
                     queue.offer(label, undoTimeoutMillis, setOf(id)) {

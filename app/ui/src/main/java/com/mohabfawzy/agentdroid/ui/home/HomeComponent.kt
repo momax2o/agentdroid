@@ -77,6 +77,7 @@ import de.mm20.launcher2.ui.launcher.search.SearchVM
 import de.mm20.launcher2.ui.launcher.sheets.LauncherBottomSheetManager
 import de.mm20.launcher2.widgets.WidgetRepository
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import org.koin.core.component.KoinComponent
@@ -134,15 +135,18 @@ internal class HomeComponent : ScaffoldComponent(), KoinComponent {
     }
 
     /**
-     * One undo queue per Home. A held action is committed only while Home is
-     * RESUMED and the keyguard is unlocked; otherwise (the phone locked or
-     * Home left during the hold) it is dropped, exactly as if Undo were
-     * pressed (5a F3).
+     * One undo queue per Home. [homeCanCommit] tells it whether Home is in front
+     * (RESUMED, keyguard unlocked). What an offer does when it is not is the offer's
+     * own choice: Home's layout removals commit anyway, held sends are dropped
+     * exactly as if Undo were pressed (5a F3; gate ruling M2).
      */
     private val undoQueue = UndoQueue(
         now = System::currentTimeMillis,
         canCommit = { homeCanCommit(resumed = resumed, keyguardLocked = isKeyguardLocked()) },
     )
+
+    /** What Home hides right now for held (or committing) removals: for the drawer's "On Home". */
+    val heldKeys: StateFlow<Set<String>> get() = undoQueue.hiddenKeys
 
     private val keyguardManager: KeyguardManager? by lazy { appContext.getSystemService(KeyguardManager::class.java) }
 
@@ -272,7 +276,8 @@ internal class HomeComponent : ScaffoldComponent(), KoinComponent {
             )
         }
 
-        val pending by undoQueue.current.collectAsState()
+        // Held and still committing alike: a removed item never flashes back before its write lands.
+        val hiddenKeys by undoQueue.hiddenKeys.collectAsState()
         val undoTimeout = remember(context) { homeUndoTimeoutMillis(context) }
         val appWidgetHost = LocalAppWidgetHost.current
         val removal = remember(vm, appWidgetHost, undoTimeout) {
@@ -281,9 +286,13 @@ internal class HomeComponent : ScaffoldComponent(), KoinComponent {
                 timeoutMillis = undoTimeout,
                 updateLayout = vm::applyLayout,
                 deletion = WidgetDeletion(widgetRepository, appWidgetHost::deleteAppWidgetId),
+                currentLayout = vm::currentLayout,
             )
         }
-        val hiddenKeys = pending?.hiddenKeys ?: emptySet()
+        // A stack's VM goes with the stack, once its removal has committed (gate M5).
+        val stackIds by vm.stackIds.collectAsState()
+        val stackStores: WidgetStackStores = viewModel()
+        LaunchedEffect(stackIds) { stackIds?.let(stackStores::retainOnly) }
 
         // Drag and drop in edit mode (Task 7). Holding at a pager edge turns towards that edge,
         // only onto a Your apps page (R28: dragging never makes a page). The edge is physical;

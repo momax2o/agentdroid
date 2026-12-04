@@ -401,4 +401,23 @@ class HomeLayoutOpsTest {
         assertEquals(setOf("app://d:d", "app://a:a", "app://f1:f", "app://f2:f"), layout.keysInUse())
         assertEquals(setOf("gs", "ts"), layout.stackIds())
     }
+
+    /** Gate M10: what the undo queue hides is not in use, folders included. */
+    @Test
+    fun withoutHeldDropsHiddenEntriesAndSlots() {
+        val layout = HomeLayout(
+            dock = listOf(DockEntry(0, HomeItem.App("app://d0")), DockEntry(1, HomeItem.Folder("df"))),
+            grid = listOf(
+                GridEntry("g1", 0, 0, 0, item = HomeItem.App("app://g1")),
+                GridEntry("g2", 0, 1, 0, item = HomeItem.Folder("gf")),
+            ),
+            folders = listOf(
+                FolderEntry("df", "Dock folder", listOf("app://df1", "app://df2")),
+                FolderEntry("gf", "Grid folder", listOf("app://gf1", "app://gf2")),
+            ),
+        )
+        assertTrue(layout.withoutHeld(emptySet()) === layout)
+        val keys = layout.withoutHeld(setOf("dock:1", "g2")).keysInUse()
+        assertEquals(setOf("app://d0", "app://g1"), keys)
+    }
 }

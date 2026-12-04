@@ -15,6 +15,7 @@ import com.mohabfawzy.agentdroid.home.layout.ResolvedHome
 import com.mohabfawzy.agentdroid.home.layout.prune
 import com.mohabfawzy.agentdroid.home.layout.resolve
 import com.mohabfawzy.agentdroid.home.layout.shouldPrune
+import com.mohabfawzy.agentdroid.home.layout.stackIds
 import com.mohabfawzy.agentdroid.home.pages.PageSet
 import com.mohabfawzy.agentdroid.home.seams.AgentSource
 import com.mohabfawzy.agentdroid.home.seams.ArtifactSource
@@ -201,6 +202,13 @@ class HomeVM : ViewModel(), KoinComponent {
             false // when in doubt, keep the icon
         }
     }
+
+    /** The stored layout, read now (not the resolved, possibly older, [uiState]). */
+    suspend fun currentLayout(): HomeLayout = prefs.layout.first()
+
+    /** Every stack ID the layout holds (Today's and the Your apps pages'), for scoping stack VMs. */
+    val stackIds: StateFlow<Set<String>?> = prefs.layout.map { it.stackIds() }.distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** Writes the layout and returns when it is stored: for undo commits, which delete rows next. */
     suspend fun applyLayout(transform: (HomeLayout) -> HomeLayout) = prefs.updateLayout(transform)

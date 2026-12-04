@@ -1,6 +1,8 @@
 package com.mohabfawzy.agentdroid.ui.home
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -97,5 +99,42 @@ class WidgetStackVM(stackId: String) : ViewModel(), KoinComponent {
         fun Factory(stackId: String) = viewModelFactory {
             initializer { WidgetStackVM(stackId) }
         }
+    }
+}
+
+/**
+ * One [ViewModelStore] per widget stack, so a stack's [WidgetStackVM] goes with the stack
+ * instead of living in the activity's store until the activity dies (gate M5). This holder is
+ * itself activity-scoped, so stack VMs still survive a configuration change; Home calls
+ * [retainOnly] with the layout's stack IDs whenever they change. A stack whose removal is
+ * held is still in the layout, so Undo brings it back with the same VM.
+ */
+class WidgetStackStores : ViewModel() {
+    private val stores = HashMap<String, ViewModelStore>()
+
+    /** The owner to scope [stackId]'s VM to. It always reaches the stack's current store. */
+    fun ownerFor(stackId: String): ViewModelStoreOwner = object : ViewModelStoreOwner {
+        override val viewModelStore: ViewModelStore
+            get() = stores.getOrPut(stackId) { ViewModelStore() }
+    }
+
+    /** Clears the VMs of every stack not in [stackIds]: those stacks are gone from the layout. */
+    fun retainOnly(stackIds: Set<String>) {
+        val iterator = stores.entries.iterator()
+        while (iterator.hasNext()) {
+            val (id, store) = iterator.next()
+            if (id !in stackIds) {
+                iterator.remove()
+                store.clear()
+            }
+        }
+    }
+
+    /** How many stacks have a store: for tests. */
+    internal val size: Int get() = stores.size
+
+    override fun onCleared() {
+        stores.values.forEach { it.clear() }
+        stores.clear()
     }
 }

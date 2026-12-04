@@ -7,7 +7,6 @@ import com.mohabfawzy.agentdroid.data.HomeItem
 import com.mohabfawzy.agentdroid.data.HomeLayout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The layout operations the edit-mode sheets use. */

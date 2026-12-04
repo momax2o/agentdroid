@@ -17,6 +17,9 @@ import de.mm20.launcher2.widgets.WidgetRepository
 import kotlinx.coroutines.flow.first
 import java.util.UUID
 
+/** How many of the dock's places the phone's default apps fill (R8): dialler, messages, camera, browser. */
+private const val DefaultDockApps = 4
+
 /** An installed main-profile app, by its key and its name. */
 internal data class SeedApp(val key: String, val label: String)
 
@@ -29,7 +32,8 @@ internal data class ComponentRef(val packageName: String, val className: String)
  *
  * - **Dock:** the phone's defaults for dialling, messaging, the camera and the
  *   browser ([defaultApps]), each mapped to a main-profile app; those with no
- *   app are skipped and the rest move up.
+ *   app are skipped and the rest move up. With a dock of 5, the fifth place
+ *   takes the first favourite that isn't already in the dock (R8).
  * - **Grid:** favourites first, then every other app by name, up to one page.
  * - **Today:** a Weather and a Music widget in Today's stack, if that stack has
  *   no widgets yet (R3).
@@ -57,11 +61,14 @@ internal class HomeSeeder(
         val byKey = visible.associateBy { it.key }
         val dockSize = prefs.settings.first().dockSize
 
-        val dockKeys = defaultApps()
+        val favorites = favoriteKeys().filter { it in byKey }
+        val defaults = defaultApps()
             .mapNotNull { ref -> appFor(ref, byKey, visible) }
             .distinct()
-            .take(dockSize)
-        val gridCandidates = favoriteKeys().filter { it in byKey } +
+        // R8: a fifth slot takes the first favourite that isn't already used.
+        val fifth = if (dockSize > DefaultDockApps) favorites.firstOrNull { it !in defaults } else null
+        val dockKeys = (defaults.take(DefaultDockApps) + listOfNotNull(fifth)).take(dockSize)
+        val gridCandidates = favorites +
             visible.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label }).map { it.key }
 
         val todayStack = WidgetScreenTarget.Default.id

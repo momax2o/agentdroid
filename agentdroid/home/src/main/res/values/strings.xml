@@ -92,6 +92,7 @@
     <!-- Undo -->
     <string name="home_undo">Undo</string>
     <string name="home_undo_removed">%1$s removed</string>
+    <string name="home_undo_removed_item">Item removed</string>
     <string name="home_undo_sending">Sending in %1$d s</string>
     <string name="home_undo_allowing">Allowing in %1$d s</string>
     <string name="home_undo_denying">Denying in %1$d s</string>
@@ -99,6 +100,7 @@
     <!-- Replace -->
     <string name="home_replace_title">Replace %1$s</string>
     <string name="home_replace_title_empty">Choose for this slot</string>
+    <string name="home_dock_empty_slot">Empty dock slot</string>
     <string name="home_replace_subtitle">Dock slot %1$d of %2$d</string>
     <string name="home_replace_most">You open these most</string>
     <string name="home_replace_search">Search apps</string>

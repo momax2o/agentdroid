@@ -49,6 +49,7 @@ import com.mohabfawzy.agentdroid.glass.theme.GlassTheme
 import com.mohabfawzy.agentdroid.home.layout.moveToday
 import com.mohabfawzy.agentdroid.home.ui.ConsumeHorizontalScroll
 import com.mohabfawzy.agentdroid.home.ui.StackDots
+import com.mohabfawzy.agentdroid.home.undo.undoRemovedLabel
 import de.mm20.launcher2.ui.launcher.sheets.WidgetPickerSheet
 import de.mm20.launcher2.ui.launcher.widgets.WidgetItem
 import de.mm20.launcher2.widgets.AppWidget
@@ -96,7 +97,14 @@ internal val LocalStackDragGesture = staticCompositionLocalOf<Modifier?> { null 
  */
 @Composable
 fun WidgetStackSlot(stackId: String, editMode: Boolean, placement: StackPlacement, modifier: Modifier) {
-    val vm: WidgetStackVM = viewModel(key = "widget-stack-$stackId", factory = WidgetStackVM.Factory(stackId))
+    // Scoped to the stack, not the activity: the VM is cleared once the stack leaves the layout.
+    val stores: WidgetStackStores = viewModel()
+    val owner = remember(stores, stackId) { stores.ownerFor(stackId) }
+    val vm: WidgetStackVM = viewModel(
+        viewModelStoreOwner = owner,
+        key = "widget-stack-$stackId",
+        factory = WidgetStackVM.Factory(stackId),
+    )
     val widgets by vm.widgets.collectAsState()
     val hidden = LocalHiddenKeys.current
     val removal = LocalRemovalActions.current
@@ -111,10 +119,9 @@ fun WidgetStackSlot(stackId: String, editMode: Boolean, placement: StackPlacemen
 
     val visible = remember(widgets, hidden) { widgets.filter { it.id.toString() !in hidden } }
     val currentWidget = currentWidgetOf(visible, currentId)
-    val removedLabel = stringResource(HomeR.string.home_undo_removed, currentWidget?.getLabel(context).orEmpty())
-    val stackRemovedLabel = stringResource(
-        HomeR.string.home_undo_removed,
-        if (visible.size == 1) currentWidget?.getLabel(context).orEmpty() else stringResource(HomeR.string.home_stack_name),
+    val removedLabel = context.resources.undoRemovedLabel(currentWidget?.getLabel(context))
+    val stackRemovedLabel = context.resources.undoRemovedLabel(
+        if (visible.size == 1) currentWidget?.getLabel(context) else stringResource(HomeR.string.home_stack_name),
     )
 
     // Every removal is one held action in RemovalActions (R20): hidden now, deleted at commit.
@@ -144,7 +151,7 @@ fun WidgetStackSlot(stackId: String, editMode: Boolean, placement: StackPlacemen
             editMode = false,
             onWidgetAdd = { added, _ -> vm.add(added) },
             onWidgetUpdate = vm::update,
-            onWidgetRemove = { removeWidget(widget, context.getString(HomeR.string.home_undo_removed, widget.getLabel(context))) },
+            onWidgetRemove = { removeWidget(widget, context.resources.undoRemovedLabel(widget.getLabel(context))) },
         )
     }
 

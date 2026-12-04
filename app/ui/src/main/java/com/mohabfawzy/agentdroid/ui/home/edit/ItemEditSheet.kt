@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -113,6 +114,6 @@ fun ItemEditSheetHost(
     onRemove: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    androidx.compose.runtime.LaunchedEffect(editMode) { if (!editMode) onDismiss() }
+    LaunchedEffect(editMode) { if (!editMode) onDismiss() }
     if (editMode && title != null) ItemEditSheet(title, targets, onMove, onRemove, onDismiss)
 }

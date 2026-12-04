@@ -2,6 +2,7 @@ package com.mohabfawzy.agentdroid.ui.drawer
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
@@ -16,10 +17,13 @@ import com.mohabfawzy.agentdroid.data.HomeLayout
 import com.mohabfawzy.agentdroid.home.layout.GridSize
 import com.mohabfawzy.agentdroid.home.layout.addApp
 import com.mohabfawzy.agentdroid.home.layout.keysInUse
+import com.mohabfawzy.agentdroid.home.layout.withoutHeld
 import com.mohabfawzy.agentdroid.home.pages.PageSet
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -74,26 +78,33 @@ fun appHomeMenuEntry(addToHome: Boolean, favoritesEnabled: Boolean, onHome: Bool
  * layout and the page count it is handed, so stale cached values can only make
  * the answer wrong, never overwrite or double-place an app.
  *
+ * An app whose only place on Home is held for removal counts as not on Home: adding it
+ * places it again (its held cell still counts as taken), so the removal's commit does not
+ * take it away.
+ *
  * @param currentLayout the last known layout, or null before the first load.
  * @param knownPages the last known Your apps page count, or null before the first load.
  * @param commit reads the stored page count and applies `build(storedLayout, pages)` to
  *   the stored layout. Both come from the store when the write runs, not from a cache.
+ * @param held Home's undo queue's hidden keys right now (`UndoQueue.hiddenKeys`).
  */
 class HomeAdder(
     private val currentLayout: () -> HomeLayout?,
     private val knownPages: () -> Int?,
     private val commit: (build: (HomeLayout, Int) -> HomeLayout) -> Unit,
     private val newId: () -> String = { UUID.randomUUID().toString() },
+    private val held: () -> Set<String> = { emptySet() },
 ) : AddToHome {
     override fun add(key: String): Boolean {
         val known = currentLayout()
         val knownPageCount = knownPages()
+        val hidden = held()
         if (known != null && knownPageCount != null) {
-            if (key in known.keysInUse()) return true
+            if (key in known.withoutHeld(hidden).keysInUse()) return true
             if (known.addApp(key, knownPageCount, GridSize(), newId = "check") == null) return false
         }
         commit { layout, pages ->
-            if (key in layout.keysInUse()) layout
+            if (key in layout.withoutHeld(hidden).keysInUse()) layout
             else layout.addApp(key, pages, GridSize(), newId()) ?: layout
         }
         return true
@@ -104,15 +115,22 @@ class HomeAdder(
  * Home's layout and page count, kept current (eagerly, so [adder] never reads an
  * uncollected flow's initial value), and the [AddToHome] over them. The page
  * count the write uses is read from [prefs] when it runs.
+ *
+ * [held] is Home's undo queue's hidden keys: an app whose removal is held is not "On Home"
+ * (gate M10), just as Home no longer draws it.
  */
-class HomeAddController(private val prefs: AgentdroidPrefs, private val scope: CoroutineScope) {
+class HomeAddController(
+    private val prefs: AgentdroidPrefs,
+    private val scope: CoroutineScope,
+    private val held: StateFlow<Set<String>> = MutableStateFlow(emptySet()),
+) {
     private val layout: StateFlow<HomeLayout?> =
         prefs.layout.stateIn(scope, SharingStarted.Eagerly, null)
 
     private val pages: StateFlow<Int?> = prefs.settings.map { PageSet.appsPageCount(it) }
         .stateIn(scope, SharingStarted.Eagerly, null)
 
-    val keysOnHome: StateFlow<Set<String>> = layout.map { it?.keysInUse() ?: emptySet() }
+    val keysOnHome: StateFlow<Set<String>> = combine(layout, held) { l, h -> l?.withoutHeld(h)?.keysInUse() ?: emptySet() }
         .stateIn(scope, SharingStarted.Eagerly, emptySet())
 
     val adder: AddToHome = HomeAdder(
@@ -124,21 +142,32 @@ class HomeAddController(private val prefs: AgentdroidPrefs, private val scope: C
                 prefs.updateLayout { build(it, count) }
             }
         },
+        held = { held.value },
     )
 }
 
 /** Holds [HomeAddController] for the drawer. */
 class AddToHomeVM : ViewModel(), KoinComponent {
     private val prefs: AgentdroidPrefs by inject()
-    private val controller = HomeAddController(prefs, viewModelScope)
+    private val held = MutableStateFlow<Set<String>>(emptySet())
+    private val controller = HomeAddController(prefs, viewModelScope, held)
     val keysOnHome: StateFlow<Set<String>> get() = controller.keysOnHome
     val adder: AddToHome get() = controller.adder
+
+    /** Home's undo queue's hidden keys, as they change. */
+    fun setHeld(keys: Set<String>) {
+        held.value = keys
+    }
 }
 
-/** Provides [LocalAddToHome] and [LocalKeysOnHome] to [content]: the drawer in launcher mode. */
+/**
+ * Provides [LocalAddToHome] and [LocalKeysOnHome] to [content]: the drawer in launcher mode.
+ * [heldKeys] is Home's undo queue's hidden keys (`HomeComponent.heldKeys`), null when there is no Home.
+ */
 @Composable
-fun ProvideAddToHome(content: @Composable () -> Unit) {
+fun ProvideAddToHome(heldKeys: StateFlow<Set<String>>?, content: @Composable () -> Unit) {
     val vm: AddToHomeVM = viewModel()
+    LaunchedEffect(vm, heldKeys) { heldKeys?.collect(vm::setHeld) }
     val keys by vm.keysOnHome.collectAsState()
     CompositionLocalProvider(
         LocalAddToHome provides vm.adder,

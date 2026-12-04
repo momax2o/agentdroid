@@ -50,6 +50,7 @@ import com.mohabfawzy.agentdroid.home.layout.ResolvedEntry
 import com.mohabfawzy.agentdroid.home.layout.ResolvedHome
 import com.mohabfawzy.agentdroid.home.layout.ResolvedItem
 import com.mohabfawzy.agentdroid.home.ui.FolderIcon
+import com.mohabfawzy.agentdroid.home.undo.undoRemovedLabel
 import de.mm20.launcher2.search.Application
 import de.mm20.launcher2.ui.component.ShapedLauncherIcon
 import de.mm20.launcher2.ui.ktx.toPixels
@@ -109,7 +110,7 @@ fun AppsGridPage(appsIndex: Int, resolved: ResolvedHome<Application>, editMode: 
     }
 
     fun remove(entry: GridEntry, label: String) {
-        scope.launch { removal.removeGridEntry(entry, context.getString(HomeR.string.home_undo_removed, label)) }
+        scope.launch { removal.removeGridEntry(entry, context.resources.undoRemovedLabel(label)) }
     }
 
     AppsGridContent(

@@ -127,6 +127,7 @@ class DragAndDropTest {
         timeoutMillis = 5_000,
         updateLayout = { transform -> layout = transform(layout) },
         deletion = WidgetDeletion(NoWidgets) {},
+        currentLayout = { layout },
     )
     private lateinit var drag: HomeDragState
 
@@ -154,8 +155,7 @@ class DragAndDropTest {
         pager: @Composable (ResolvedHome<Application>) -> Unit,
     ) {
         rule.setContent {
-            val pending by queue.current.collectAsState()
-            val hidden = pending?.hiddenKeys ?: emptySet()
+            val hidden by queue.hiddenKeys.collectAsState()
             val resolved = layout.resolve { fakeApp(it) }
             drag = rememberHomeDragState(
                 resolved = resolved,

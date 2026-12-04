@@ -171,6 +171,18 @@ fun HomeLayout.keysInUse(): Set<String> = buildSet {
     folders.filter { it.id in referenced }.forEach { addAll(it.keys) }
 }
 
+/**
+ * The layout as Home draws it while removals are held: without the grid entries whose IDs
+ * are in [hidden] and the dock slots named `"dock:<position>"` there (the undo queue's
+ * hidden keys). Folders only those entries pointed at drop out of [keysInUse] with them.
+ */
+fun HomeLayout.withoutHeld(hidden: Set<String>): HomeLayout =
+    if (hidden.isEmpty()) this
+    else copy(
+        dock = dock.filterNot { "dock:${it.position}" in hidden },
+        grid = grid.filterNot { it.id in hidden },
+    )
+
 /** Every stack ID: those on Today and those on Your apps pages. */
 fun HomeLayout.stackIds(): Set<String> = buildSet {
     addAll(today)

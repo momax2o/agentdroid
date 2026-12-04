@@ -44,7 +44,7 @@ data class ReplaceCandidate(val key: String, val label: String)
 /**
  * The Replace sheet for one dock slot (R31, after glass-customize.html): what the slot holds
  * now ([currentLabel], null when empty), a search over every app, the four apps opened most,
- * "A folder", and "Leave this slot empty" as the last thing on the sheet.
+ * and, when the slot holds something, "Leave this slot empty" as the last thing on the sheet.
  *
  * [slot] is the 0-based dock position and [slots] how many the dock has (one more than its
  * size while the orb is off: its middle place is a slot then). [icon] draws the icon of the

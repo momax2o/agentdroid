@@ -130,7 +130,7 @@ fun AgentsPage(
     /** Hands [commit] to the queue; it runs when the hold ends, unless the user undoes it. */
     fun hold(label: String, hiddenKeys: Set<String>, commit: suspend () -> Unit) {
         notice = null
-        scope.launch { withContext(NonCancellable) { queue.offer(label, undoTimeoutMillis, hiddenKeys, commit) } }
+        scope.launch { withContext(NonCancellable) { queue.offer(label, undoTimeoutMillis, hiddenKeys, commit = commit) } }
     }
 
     fun stop(agent: AgentSummary) {
@@ -156,7 +156,8 @@ fun AgentsPage(
         val live = thread?.approval?.id
         if (answered.isNotEmpty() && live !in answered) answered = emptySet()
     }
-    val held by queue.current.collectAsState()
+    // Held and committing answers alike: a card never flashes back while its answer is in flight.
+    val held by queue.hiddenKeys.collectAsState()
     val threadOpen = openId != null
 
     Box(modifier.fillMaxSize()) {
@@ -187,7 +188,7 @@ fun AgentsPage(
             )
         }
         if (threadOpen) {
-            val shown = thread?.hidingApprovalHeldBy((held?.hiddenKeys ?: emptySet()) + answered)
+            val shown = thread?.hidingApprovalHeldBy(held + answered)
             if (shown == null) {
                 BackHandler { openId = null }
             } else {

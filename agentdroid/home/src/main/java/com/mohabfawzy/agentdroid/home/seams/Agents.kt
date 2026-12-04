@@ -55,6 +55,8 @@ data class AgentThread(
 interface AgentSource {
     val state: Flow<AgentsState>
     val canPair: Boolean
+
+    /** Emits null only when there is no such thread, never for "still loading": just don't emit yet. */
     fun thread(agentId: String): Flow<AgentThread?>
 
     /** [agentId] null sends to whichever agent the text addresses ("@name ..."). */
