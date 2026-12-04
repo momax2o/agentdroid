@@ -21,6 +21,7 @@ class AiErrorTest {
     /** One sample of each error; kept honest by [theSampleListCoversEverySealedSubclass]. */
     private val all: List<AiError> = listOf(
         AiError.NoKey,
+        AiError.KeyLocked,
         AiError.InvalidKey,
         AiError.Billing,
         AiError.Permission("detail"),
@@ -46,7 +47,7 @@ class AiErrorTest {
         val sampled = all.map {
             json.encodeToJsonElement(AiError.serializer(), it).jsonObject["type"]!!.jsonPrimitive.content
         }.toSet()
-        assertEquals(14, declared.size)
+        assertEquals(15, declared.size)
         assertEquals(declared, sampled)
     }
 

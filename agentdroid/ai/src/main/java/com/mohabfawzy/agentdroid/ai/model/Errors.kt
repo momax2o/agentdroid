@@ -13,6 +13,9 @@ import kotlinx.serialization.Serializable
 @Serializable
 sealed interface AiError {
     @Serializable @SerialName("no_key") data object NoKey : AiError
+
+    /** A key is stored but cannot be read right now (for example the device is locked). The key is kept. */
+    @Serializable @SerialName("key_locked") data object KeyLocked : AiError
     @Serializable @SerialName("invalid_key") data object InvalidKey : AiError
     @Serializable @SerialName("billing") data object Billing : AiError
     @Serializable @SerialName("permission") data class Permission(val detail: String?) : AiError
@@ -37,6 +40,7 @@ data class UiMessage(@StringRes val res: Int, val args: List<Any> = emptyList())
 
 fun AiError.messageRes(): UiMessage = when (this) {
     AiError.NoKey -> UiMessage(R.string.ai_error_no_key)
+    AiError.KeyLocked -> UiMessage(R.string.ai_error_key_locked)
     AiError.InvalidKey -> UiMessage(R.string.ai_error_invalid_key)
     AiError.Billing -> UiMessage(R.string.ai_error_billing)
     is AiError.Permission -> UiMessage(R.string.ai_error_permission)
@@ -58,7 +62,7 @@ fun AiError.actions(): List<AiAction> = when (this) {
     AiError.NoKey, AiError.InvalidKey, is AiError.Permission -> listOf(AiAction.OpenSettings)
     AiError.Billing -> listOf(AiAction.OpenSettings, AiAction.Retry)
     is AiError.BadRequest -> listOf(AiAction.NewChat)
-    is AiError.RateLimited, AiError.ProviderDown, AiError.Offline, AiError.CutShort -> listOf(AiAction.Retry)
+    is AiError.RateLimited, AiError.ProviderDown, AiError.Offline, AiError.CutShort, AiError.KeyLocked -> listOf(AiAction.Retry)
     AiError.Refused, AiError.SpeechUnavailable -> listOf(AiAction.TypeInstead)
     AiError.SpeechNotUnderstood -> listOf(AiAction.TryAgain, AiAction.TypeInstead)
     AiError.MicPermission -> listOf(AiAction.Allow, AiAction.TypeInstead)

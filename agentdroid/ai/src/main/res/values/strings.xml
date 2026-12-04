@@ -3,6 +3,7 @@
 <resources>
     <!-- Errors (one line each) -->
     <string name="ai_error_no_key">Add your Claude API key to start.</string>
+    <string name="ai_error_key_locked">Your Claude key is locked right now. Unlock the phone and try again.</string>
     <string name="ai_error_invalid_key">Claude didn\'t accept your API key.</string>
     <string name="ai_error_billing">Your Anthropic account is out of credit.</string>
     <string name="ai_error_permission">This key can\'t use that model.</string>
