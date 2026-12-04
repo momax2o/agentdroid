@@ -56,13 +56,23 @@ fun Modifier.glassSurface(
     )
 }
 
-/** Gradient fill, 1dp inner outline and a 1dp top highlight, all clipped to [shape]. */
+/** The default draw-phase alpha: fully opaque. One shared instance, so it never allocates. */
+internal val FullAlpha: () -> Float = { 1f }
+
+/**
+ * Gradient fill, 1dp inner outline and a 1dp top highlight, all clipped to [shape].
+ *
+ * [alpha] is read only in the draw phase and applied through each draw call, so
+ * a fade repaints without rebuilding the cached outline, path, brush and stroke,
+ * and without recomposing the caller.
+ */
 internal fun Modifier.drawFace(
     shape: Shape,
     top: Color,
     bottom: Color,
     outline: Color?,
     highlight: Color,
+    alpha: () -> Float = FullAlpha,
 ): Modifier = drawWithCache {
     val shapeOutline = shape.createOutline(size, layoutDirection, this)
     val clip = shapeOutline.toPath()
@@ -71,11 +81,13 @@ internal fun Modifier.drawFace(
     val stroke = Stroke(width = 2.dp.toPx())
     val band = Rect(0f, 0f, size.width, 2.dp.toPx())
     onDrawBehind {
-        drawOutline(shapeOutline, brush)
+        val a = alpha().coerceIn(0f, 1f)
+        if (a == 0f) return@onDrawBehind
+        drawOutline(shapeOutline, brush, alpha = a)
         clipPath(clip) {
-            if (outline != null) drawOutline(shapeOutline, outline, style = stroke)
+            if (outline != null) drawOutline(shapeOutline, outline, alpha = a, style = stroke)
             clipRect(band.left, band.top, band.right, band.bottom) {
-                drawOutline(shapeOutline, highlight, style = stroke)
+                drawOutline(shapeOutline, highlight, alpha = a, style = stroke)
             }
         }
     }

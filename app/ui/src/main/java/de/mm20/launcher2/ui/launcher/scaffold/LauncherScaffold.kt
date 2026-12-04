@@ -136,6 +136,7 @@ import de.mm20.launcher2.ui.launcher.search.filters.KeyboardFilterBar
 import de.mm20.launcher2.ui.launcher.searchbar.LauncherSearchBar
 import de.mm20.launcher2.ui.theme.transparency.transparency
 import com.mohabfawzy.agentdroid.glass.surface.SheetHandle
+import com.mohabfawzy.agentdroid.glass.surface.SheetHandleHeight
 import com.mohabfawzy.agentdroid.glass.surface.glassSheetBackground
 import com.mohabfawzy.agentdroid.glass.theme.GlassColors
 import com.mohabfawzy.agentdroid.glass.theme.GlassTheme
@@ -1592,21 +1593,28 @@ private fun SecondaryPage(
     if (component != null) {
         val layoutDirection = LocalLayoutDirection.current
         val sheet = component.drawBackground
-        val sheetColors = secondaryPageSheetColors(
-            GlassTheme.colors,
-            state.currentProgress,
-            sheet,
-        )
+        // Static colours; the fade is a draw-phase alpha that reads the progress,
+        // so the sheet repaints during a gesture without recomposing this page
+        // or rebuilding the sheet's cached brush and path.
+        val sheetColors = if (sheet) GlassTheme.colors else null
+        val sheetAlpha = remember(state) { { secondaryPageSheetAlpha(state.currentProgress) } }
+        val sheetBackground = if (sheetColors != null) {
+            remember(sheetColors, sheetAlpha) {
+                Modifier.glassSheetBackground(sheetColors, SheetCornerRadius, sheetAlpha)
+            }
+        } else null
 
         val mod = modifier
             .fillMaxSize()
             .then(if (sheet) Modifier.padding(top = statusBarInset) else Modifier)
             .secondaryPageAnimation(
                 state,
+                sheetBackground,
                 sheetColors,
+                sheetAlpha,
             )
         val componentInsets =
-            if (sheet) insets.withoutTopInset(statusBarInset, layoutDirection) else insets
+            secondaryPageComponentInsets(insets, statusBarInset, sheet, layoutDirection)
         val composable = composables[component]
 
         CompositionLocalProvider(
@@ -1660,36 +1668,41 @@ internal fun SecondaryPageFrame(
     }
 }
 
+/** Top corner radius of the secondary page's Glass sheet. */
+private val SheetCornerRadius = 28.dp
+
 /**
- * The secondary page's sheet colours at [progress]: the sheet's top, bottom and
- * highlight alphas scaled by the progress, so the sheet fades in with the page.
- * Null when the component draws no background: then there is no sheet.
+ * The sheet's draw-phase alpha at [progress]: it fades in with the page, from 0
+ * on the home page to 1 when the page is open. Clamped, so a rubberband
+ * overshoot never asks for more than full opacity.
  */
-internal fun secondaryPageSheetColors(
-    colors: GlassColors,
-    progress: Float,
-    drawBackground: Boolean,
-): GlassColors? {
-    if (!drawBackground) return null
-    val p = progress.coerceIn(0f, 1f)
-    return colors.copy(
-        sheetTop = colors.sheetTop.copy(alpha = colors.sheetTop.alpha * p),
-        sheetBottom = colors.sheetBottom.copy(alpha = colors.sheetBottom.alpha * p),
-        sheetHighlight = colors.sheetHighlight.copy(alpha = colors.sheetHighlight.alpha * p),
+internal fun secondaryPageSheetAlpha(progress: Float): Float = progress.coerceIn(0f, 1f)
+
+/**
+ * The insets a secondary page's component receives. Without a [sheet] they are
+ * [insets], unchanged. With a sheet, the sheet is already padded below the
+ * status bar, so [statusBarInset] is taken off the top; but the top never drops
+ * below the handle's height, so the first row starts below the Close handle
+ * instead of under it.
+ */
+internal fun secondaryPageComponentInsets(
+    insets: PaddingValues,
+    statusBarInset: Dp,
+    sheet: Boolean,
+    layoutDirection: LayoutDirection,
+): PaddingValues {
+    if (!sheet) return insets
+    return PaddingValues(
+        start = insets.calculateStartPadding(layoutDirection),
+        top = (insets.calculateTopPadding() - statusBarInset).coerceAtLeast(SheetHandleHeight),
+        end = insets.calculateEndPadding(layoutDirection),
+        bottom = insets.calculateBottomPadding(),
     )
 }
 
-/** These insets with [top] taken off the top (never below 0). */
-internal fun PaddingValues.withoutTopInset(top: Dp, layoutDirection: LayoutDirection): PaddingValues =
-    PaddingValues(
-        start = calculateStartPadding(layoutDirection),
-        top = (calculateTopPadding() - top).coerceAtLeast(0.dp),
-        end = calculateEndPadding(layoutDirection),
-        bottom = calculateBottomPadding(),
-    )
-
-private fun Modifier.glassSheet(colors: GlassColors?, cornerRadius: Dp = 28.dp): Modifier =
-    if (colors == null) this else this.glassSheetBackground(colors, cornerRadius)
+/** 1 until 95% of the progress, then down to 0: the upstream corner flattening. */
+private fun sheetCornerFactor(progress: Float): Float =
+    if (progress < 0.95f) 1f else 1f - ((progress - 0.95f) * 20f).coerceIn(0f, 1f)
 
 private fun Modifier.homePageAnimation(
     state: LauncherScaffoldState,
@@ -1741,16 +1754,22 @@ private fun Modifier.homePageAnimation(
             })
 }
 
+/**
+ * [sheetBackground] is the remembered Glass sheet (null: no sheet). The Push
+ * branch animates the corner radius, so it builds its own sheet from
+ * [sheetColors] and [sheetAlpha].
+ */
 private fun Modifier.secondaryPageAnimation(
     state: LauncherScaffoldState,
+    sheetBackground: Modifier?,
     sheetColors: GlassColors?,
+    sheetAlpha: () -> Float,
 ): Modifier {
     val dir = state.currentGesture ?: return this
     if (state.currentComponent == null) return this
 
     if (state.currentAnimation == ScaffoldAnimation.Rubberband) {
-        return this then Modifier
-            .glassSheet(sheetColors)
+        return this then (sheetBackground ?: Modifier) then Modifier
             .graphicsLayer {
                 translationX =
                     if (dir.orientation == Orientation.Horizontal) state.currentOffset.x else 0f
@@ -1767,8 +1786,7 @@ private fun Modifier.secondaryPageAnimation(
 
     }
     if (state.currentAnimation == ScaffoldAnimation.ZoomIn) {
-        return this then Modifier
-            .glassSheet(sheetColors)
+        return this then (sheetBackground ?: Modifier) then Modifier
             .graphicsLayer {
                 scaleX = 1f - ((1f - state.currentProgress) * 0.03f)
                 scaleY = 1f - ((1f - state.currentProgress) * 0.03f)
@@ -1795,13 +1813,18 @@ private fun Modifier.secondaryPageAnimation(
         .composed {
             if (sheetColors != null) {
                 // The Glass sheet: 28dp top corners that flatten over the last 5% of
-                // the progress, as the upstream shape did.
-                val p = if (state.currentProgress < 0.95f) 1f
-                else 1f - ((state.currentProgress - 0.95f) * 20f).coerceIn(0f, 1f)
-                val radius = 28.dp * p
-                return@composed Modifier
-                    .glassSheet(sheetColors, radius)
-                    .clip(RoundedCornerShape(topStart = radius, topEnd = radius))
+                // the progress, as the upstream shape did. The factor is derived
+                // state, so this rebuilds only while the corners actually change
+                // (above 95%), not on every frame of the gesture.
+                val corner by remember(state) {
+                    derivedStateOf { sheetCornerFactor(state.currentProgress) }
+                }
+                return@composed remember(corner, sheetColors, sheetAlpha) {
+                    val radius = SheetCornerRadius * corner
+                    Modifier
+                        .glassSheetBackground(sheetColors, radius, sheetAlpha)
+                        .clip(RoundedCornerShape(topStart = radius, topEnd = radius))
+                }
             }
             val shape = MaterialTheme.shapes.extraLarge.let {
                 if (state.currentProgress < 0.95f) {

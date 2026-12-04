@@ -24,13 +24,20 @@ import com.mohabfawzy.agentdroid.glass.R
 import com.mohabfawzy.agentdroid.glass.theme.GlassColors
 import com.mohabfawzy.agentdroid.glass.theme.GlassTheme
 
+/** Height of a [SheetHandle] row: content under a handle needs this much room on top. */
+val SheetHandleHeight: Dp = 48.dp
+
 /**
  * The sheet background: a `sheetTop` to `sheetBottom` gradient, [cornerRadius]
  * top corners and a 1dp `sheetHighlight` line along the top edge.
+ *
+ * [alpha] fades the whole sheet. It is read only in the draw phase, so reading
+ * animated state in it repaints without recomposing or rebuilding the cache.
  */
 fun Modifier.glassSheetBackground(
     colors: GlassColors,
     cornerRadius: Dp = 28.dp,
+    alpha: () -> Float = FullAlpha,
 ): Modifier = drawFace(
     shape = RoundedCornerShape(
         topStart = cornerRadius,
@@ -42,6 +49,7 @@ fun Modifier.glassSheetBackground(
     bottom = colors.sheetBottom,
     outline = null,
     highlight = colors.sheetHighlight,
+    alpha = alpha,
 )
 
 /** A bottom sheet: the Glass sheet background, a [SheetHandle], then [content]. */
@@ -71,7 +79,7 @@ fun SheetHandle(
         .size(width = 44.dp, height = 5.dp)
         .background(handleColor, CircleShape)
     Box(
-        modifier = modifier.fillMaxWidth().height(48.dp),
+        modifier = modifier.fillMaxWidth().height(SheetHandleHeight),
         contentAlignment = Alignment.Center,
     ) {
         if (onDismissRequest != null) {

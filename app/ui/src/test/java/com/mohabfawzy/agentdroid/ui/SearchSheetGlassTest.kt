@@ -12,93 +12,79 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.mohabfawzy.agentdroid.glass.theme.DefaultGlassColors
+import com.mohabfawzy.agentdroid.glass.surface.SheetHandleHeight
 import com.mohabfawzy.agentdroid.glass.theme.GlassTheme
 import de.mm20.launcher2.ui.launcher.scaffold.SecondaryPageFrame
-import de.mm20.launcher2.ui.launcher.scaffold.secondaryPageSheetColors
-import de.mm20.launcher2.ui.launcher.scaffold.withoutTopInset
+import de.mm20.launcher2.ui.launcher.scaffold.secondaryPageComponentInsets
+import de.mm20.launcher2.ui.launcher.scaffold.secondaryPageSheetAlpha
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Task 7a: the secondary page's Glass sheet. The pure part (which colours the
- * sheet uses at a given progress, and whether there is a sheet at all) and the
- * frame that adds the Close handle are tested here. `SecondaryPage` itself is
- * not composed: it always composes `SearchComponent`, whose content needs
- * `SearchVM`, which needs Koin.
+ * Task 7a: the secondary page's Glass sheet. The pure parts (the sheet's
+ * draw-phase alpha at a given progress, and the insets a sheet or no-sheet
+ * component receives) and the frame that adds the Close handle are tested here.
+ * `SecondaryPage` itself is not composed: it always composes `SearchComponent`,
+ * whose content needs `SearchVM`, which needs Koin.
  */
 @RunWith(RobolectricTestRunner::class)
 class SearchSheetGlassTest {
     @get:Rule
     val rule = createComposeRule()
 
-    private val colors = DefaultGlassColors
-
     @Test
-    fun sheetAlphaScalesWithProgress() {
-        val half = secondaryPageSheetColors(colors, progress = 0.5f, drawBackground = true)
-        assertNotNull(half)
-        half!!
-        // A Color stores alpha in 8 bits, so allow one step of 1/255.
-        val step = 1f / 255f
-        assertEquals(colors.sheetTop.alpha * 0.5f, half.sheetTop.alpha, step)
-        assertEquals(colors.sheetBottom.alpha * 0.5f, half.sheetBottom.alpha, step)
-        assertEquals(colors.sheetHighlight.alpha * 0.5f, half.sheetHighlight.alpha, step)
-        // Only the alpha changes: the grey stays the same grey.
-        assertEquals(colors.sheetTop.red, half.sheetTop.red, 0.001f)
-        assertEquals(colors.sheetBottom.blue, half.sheetBottom.blue, 0.001f)
-        // Every other token is untouched.
-        assertEquals(colors.handle, half.handle)
-        assertEquals(colors.textPrimary, half.textPrimary)
+    fun sheetAlphaFollowsProgress() {
+        assertEquals(0f, secondaryPageSheetAlpha(0f), 0f)
+        assertEquals(0.5f, secondaryPageSheetAlpha(0.5f), 0f)
+        assertEquals(1f, secondaryPageSheetAlpha(1f), 0f)
     }
 
     @Test
-    fun sheetIsInvisibleAtProgressZero() {
-        val zero = secondaryPageSheetColors(colors, progress = 0f, drawBackground = true)!!
-        assertEquals(0f, zero.sheetTop.alpha, 0f)
-        assertEquals(0f, zero.sheetBottom.alpha, 0f)
-        assertEquals(0f, zero.sheetHighlight.alpha, 0f)
+    fun sheetAlphaIsClampedToZeroToOne() {
+        assertEquals(1f, secondaryPageSheetAlpha(1.3f), 0f)
+        assertEquals(0f, secondaryPageSheetAlpha(-0.2f), 0f)
     }
 
     @Test
-    fun sheetIsFullAtProgressOne() {
-        val one = secondaryPageSheetColors(colors, progress = 1f, drawBackground = true)
-        assertEquals(colors, one)
+    fun handleHeightIs48dp() {
+        assertEquals(48.dp, SheetHandleHeight)
     }
 
     @Test
-    fun progressOutsideZeroToOneIsClamped() {
-        assertEquals(colors, secondaryPageSheetColors(colors, progress = 1.3f, drawBackground = true))
-        val below = secondaryPageSheetColors(colors, progress = -0.2f, drawBackground = true)!!
-        assertEquals(0f, below.sheetTop.alpha, 0f)
-    }
-
-    @Test
-    fun noSheetWhenComponentDrawsNoBackground() {
-        assertNull(secondaryPageSheetColors(colors, progress = 0f, drawBackground = false))
-        assertNull(secondaryPageSheetColors(colors, progress = 0.5f, drawBackground = false))
-        assertNull(secondaryPageSheetColors(colors, progress = 1f, drawBackground = false))
-    }
-
-    @Test
-    fun statusBarInsetIsTakenOffTheTopOnly() {
-        val insets = PaddingValues(start = 3.dp, top = 24.dp + 64.dp, end = 5.dp, bottom = 48.dp)
-        val ltr = insets.withoutTopInset(24.dp, LayoutDirection.Ltr)
-        assertEquals(64.dp, ltr.calculateTopPadding())
-        assertEquals(48.dp, ltr.calculateBottomPadding())
+    fun sheetComponentLosesStatusBarButKeepsRoomForTheHandle() {
+        // Bottom search bar: the top is the status bar plus 8dp.
+        val bottomBar = PaddingValues(start = 3.dp, top = 24.dp + 8.dp, end = 5.dp, bottom = 120.dp)
+        val ltr = secondaryPageComponentInsets(bottomBar, 24.dp, sheet = true, LayoutDirection.Ltr)
+        assertEquals(SheetHandleHeight, ltr.calculateTopPadding())
+        assertEquals(120.dp, ltr.calculateBottomPadding())
         assertEquals(3.dp, ltr.calculateStartPadding(LayoutDirection.Ltr))
         assertEquals(5.dp, ltr.calculateEndPadding(LayoutDirection.Ltr))
         // RTL keeps start and end where they were.
-        val rtl = insets.withoutTopInset(24.dp, LayoutDirection.Rtl)
+        val rtl = secondaryPageComponentInsets(bottomBar, 24.dp, sheet = true, LayoutDirection.Rtl)
         assertEquals(3.dp, rtl.calculateStartPadding(LayoutDirection.Rtl))
         assertEquals(5.dp, rtl.calculateEndPadding(LayoutDirection.Rtl))
-        // Never negative.
-        assertEquals(0.dp, PaddingValues(top = 10.dp).withoutTopInset(24.dp, LayoutDirection.Ltr).calculateTopPadding())
+        // Top search bar: more than the handle is left once the status bar is off.
+        val topBar = PaddingValues(top = 24.dp + 64.dp)
+        assertEquals(
+            64.dp,
+            secondaryPageComponentInsets(topBar, 24.dp, sheet = true, LayoutDirection.Ltr).calculateTopPadding(),
+        )
+        // Nothing at the top at all: still the handle's height.
+        assertEquals(
+            SheetHandleHeight,
+            secondaryPageComponentInsets(PaddingValues(), 24.dp, sheet = true, LayoutDirection.Ltr)
+                .calculateTopPadding(),
+        )
+    }
+
+    @Test
+    fun noSheetComponentGetsItsInsetsUnchanged() {
+        val insets = PaddingValues(start = 3.dp, top = 32.dp, end = 5.dp, bottom = 120.dp)
+        assertSame(insets, secondaryPageComponentInsets(insets, 24.dp, sheet = false, LayoutDirection.Ltr))
     }
 
     @Test
