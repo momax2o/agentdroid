@@ -13,8 +13,19 @@ sealed interface ResolvedItem<out T> {
 
 data class ResolvedEntry<T>(val entry: GridEntry, val item: ResolvedItem<T>)
 
-/** What can be drawn: [dock] by position, [grid] in layout order. */
-data class ResolvedHome<T>(val dock: Map<Int, ResolvedItem<T>>, val grid: List<ResolvedEntry<T>>)
+/**
+ * What can be drawn: [dock] by position, [grid] in layout order. [unresolved] holds
+ * the grid entries that could not be resolved: they draw nothing but keep their cells.
+ */
+data class ResolvedHome<T>(
+    val dock: Map<Int, ResolvedItem<T>>,
+    val grid: List<ResolvedEntry<T>>,
+    val unresolved: List<GridEntry> = emptyList(),
+) {
+    /** Every grid entry of [page], drawn or not: the cells that are taken. */
+    fun occupiedOn(page: Int): List<GridEntry> =
+        (grid.map { it.entry } + unresolved).filter { it.page == page }
+}
 
 /**
  * Looks every key up with [lookup]. Keys that do not resolve (a locked Private Space,
@@ -37,6 +48,11 @@ fun <T> HomeLayout.resolve(lookup: (String) -> T?): ResolvedHome<T> {
             resolveItem(e.item)?.let { put(e.position, it) }
         }
     }
-    val resolvedGrid = grid.mapNotNull { e -> resolveItem(e.item)?.let { ResolvedEntry(e, it) } }
-    return ResolvedHome(resolvedDock, resolvedGrid)
+    val resolvedGrid = ArrayList<ResolvedEntry<T>>(grid.size)
+    val unresolved = ArrayList<GridEntry>()
+    grid.forEach { e ->
+        val item = resolveItem(e.item)
+        if (item != null) resolvedGrid += ResolvedEntry(e, item) else unresolved += e
+    }
+    return ResolvedHome(resolvedDock, resolvedGrid, unresolved)
 }

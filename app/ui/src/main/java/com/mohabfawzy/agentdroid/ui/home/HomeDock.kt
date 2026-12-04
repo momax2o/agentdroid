@@ -8,12 +8,12 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -21,7 +21,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -31,12 +30,9 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
-import androidx.compose.ui.unit.sp
 import com.mohabfawzy.agentdroid.glass.orb.DotOrb
 import com.mohabfawzy.agentdroid.glass.orb.OrbMode
 import com.mohabfawzy.agentdroid.glass.orb.OrbSize
@@ -45,6 +41,7 @@ import com.mohabfawzy.agentdroid.glass.theme.GlassTheme
 import com.mohabfawzy.agentdroid.home.layout.DockCell
 import com.mohabfawzy.agentdroid.home.layout.ResolvedItem
 import com.mohabfawzy.agentdroid.home.ui.DockBar
+import com.mohabfawzy.agentdroid.home.ui.FolderIcon
 import de.mm20.launcher2.search.Application
 import de.mm20.launcher2.ui.launcher.search.common.grid.GridItem
 import de.mm20.launcher2.ui.locals.LocalGridSettings
@@ -212,12 +209,13 @@ internal fun DockSlot(
     editMode: Boolean,
     onChooseEmpty: () -> Unit,
     modifier: Modifier = Modifier,
+    folderPreview: @Composable (Application) -> Unit = { FolderPreviewIcon(it) },
 ) {
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val icon = min(MaxDockIcon, maxWidth - 8.dp).coerceAtLeast(40.dp)
         when (item) {
             is ResolvedItem.App -> AppIcon(item.app, icon)
-            is ResolvedItem.Folder -> FolderTile(item, icon)
+            is ResolvedItem.Folder -> FolderDockIcon(item, icon, editMode, folderPreview)
             is ResolvedItem.Stack, null -> EmptySlot(editMode, onChooseEmpty)
         }
     }
@@ -233,26 +231,27 @@ private fun AppIcon(app: Application, size: Dp) {
     }
 }
 
-/** Temporary folder tile; Task 4's FolderIcon replaces it. */
+/** A folder in the dock: [FolderIcon] without a label (F20), opening the folder's sheet on a tap. */
 @Composable
-private fun FolderTile(folder: ResolvedItem.Folder<Application>, size: Dp) {
-    val description = pluralStringResource(
-        HomeR.plurals.home_folder_a11y, folder.apps.size, folder.folder.label, folder.apps.size,
-    )
-    IconTile(
-        modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = description },
-        size = size,
-    ) {
-        Text(
-            text = folder.folder.label,
-            modifier = Modifier.padding(horizontal = 4.dp),
-            style = GlassTheme.typography.meta.copy(fontSize = 14.sp),
-            color = GlassTheme.colors.textPrimary,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+private fun FolderDockIcon(
+    folder: ResolvedItem.Folder<Application>,
+    size: Dp,
+    editMode: Boolean,
+    preview: @Composable (Application) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    val previews = remember(folder, preview) {
+        folder.apps.take(4).map<Application, @Composable () -> Unit> { app -> { preview(app) } }
     }
+    FolderIcon(
+        label = folder.folder.label,
+        appCount = folder.apps.size,
+        previews = previews,
+        onClick = { open = true },
+        size = size,
+        showLabel = false,
+    )
+    if (open) HomeFolderSheet(folder = folder, editMode = editMode, onDismiss = { open = false })
 }
 
 @Composable

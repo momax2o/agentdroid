@@ -20,6 +20,10 @@ class ResolvedHomeTest {
         )
         val resolved = layout.resolve<String> { null }
         assertEquals(0, resolved.grid.size)
+        // The resolved home remembers the cell as taken (Your apps draws nothing there).
+        assertEquals(layout.grid, resolved.unresolved)
+        assertEquals(layout.grid, resolved.occupiedOn(0))
+        assertEquals(emptyList<GridEntry>(), resolved.occupiedOn(1))
         // The entry is not deleted: the cell is still taken.
         assertEquals(1, layout.grid.size)
         assertFalse(layout.isFree(0, 2, 1, 1, 1, size))

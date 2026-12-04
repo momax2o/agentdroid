@@ -24,7 +24,6 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.mohabfawzy.agentdroid.data.FolderEntry
@@ -97,13 +96,14 @@ class HomeDockTest {
     }
 
     /**
-     * The dock has no labels under icons (F20), but its folder and empty-slot
-     * tiles carry text and a TalkBack label. At 2x font nothing may spill out of
-     * the dock, and every cell keeps its full label for TalkBack.
+     * The dock has no labels under icons (F20), so its TalkBack descriptions carry
+     * the names: a folder reads "Folder <label>, <n> apps" in full however long the
+     * label is, and an empty slot reads "Choose for this slot". At 2x font scale
+     * nothing may spill out of the dock and every cell keeps its description.
      */
     @Test
-    fun dockLabelsFitAtDoubleFontScale() {
-        // The folder tile only counts its apps; it never calls into them.
+    fun dockDescriptionsAreFullAtDoubleFontScale() {
+        // The folder only counts its apps; it never calls into them.
         val app = java.lang.reflect.Proxy.newProxyInstance(
             Application::class.java.classLoader,
             arrayOf(Application::class.java),
@@ -137,6 +137,8 @@ class HomeDockTest {
                                     item = if (position % 2 == 0) folder else null,
                                     editMode = false,
                                     onChooseEmpty = {},
+                                    // The real preview icon needs the icon service (Koin).
+                                    folderPreview = {},
                                 )
                             },
                         )
@@ -164,13 +166,8 @@ class HomeDockTest {
             ),
             dockDescriptions(),
         )
-        // The folder's visible label is cut to one line, never wrapped out of the tile.
-        val layouts = mutableListOf<TextLayoutResult>()
-        rule.onAllNodes(hasAnyAncestor(hasTestTag(HomeDockTag)) and hasTextAction())
-            .fetchSemanticsNodes()
-            .forEach { it.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts) }
-        assertTrue(layouts.isNotEmpty())
-        layouts.forEach { assertTrue("one line", it.lineCount == 1) }
+        // No text is drawn in the dock: the folder has no visible label.
+        rule.onAllNodes(hasAnyAncestor(hasTestTag(HomeDockTag)) and hasTextAction()).assertCountEquals(0)
     }
 
     private fun hasTextAction() =
