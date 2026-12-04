@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.util.Base64
 import com.mohabfawzy.agentdroid.core.AgentdroidStorage
-import java.security.GeneralSecurityException
 import javax.crypto.AEADBadTagException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
