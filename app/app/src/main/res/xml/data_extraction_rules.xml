@@ -16,6 +16,12 @@
         <exclude
             domain="sharedpref"
             path="owncloud.xml" />
+        <exclude domain="database" path="agentdroid.db" />
+        <exclude domain="database" path="agentdroid.db-wal" />
+        <exclude domain="database" path="agentdroid.db-shm" />
+        <exclude domain="file" path="datastore/agentdroid_settings.preferences_pb" />
+        <exclude domain="sharedpref" path="agentdroid_secrets.xml" />
+        <exclude domain="file" path="crash_guard" />
     </cloud-backup>
     <device-transfer>
         <include
@@ -33,5 +39,11 @@
         <exclude
             domain="sharedpref"
             path="owncloud.xml" />
+        <exclude domain="database" path="agentdroid.db" />
+        <exclude domain="database" path="agentdroid.db-wal" />
+        <exclude domain="database" path="agentdroid.db-shm" />
+        <exclude domain="file" path="datastore/agentdroid_settings.preferences_pb" />
+        <exclude domain="sharedpref" path="agentdroid_secrets.xml" />
+        <exclude domain="file" path="crash_guard" />
     </device-transfer>
 </data-extraction-rules>
