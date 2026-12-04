@@ -19,6 +19,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import com.mohabfawzy.agentdroid.home.layout.GridSize
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalDensity
@@ -188,13 +189,12 @@ internal class HomeComponent : ScaffoldComponent(), KoinComponent {
         val currentUi by rememberUpdatedState(ui)
 
         val controller = rememberHomePagerController(ui.homeIndex) { currentUi.pages.size }
-        val edit = remember {
-            EditModeController(
-                scope = scope,
-                lock = { currentState.lock(hideSearchBar = true) },
-                unlock = { currentState.unlock() },
-            )
-        }
+        val edit = rememberEditModeController(
+            scope = scope,
+            lock = { currentState.lock(hideSearchBar = true) },
+            unlock = { currentState.unlock() },
+        )
+        var editBarHeight by remember { mutableStateOf(0.dp) }
         val actions = rememberHomeActions(
             state = state,
             controller = controller,
@@ -295,7 +295,12 @@ internal class HomeComponent : ScaffoldComponent(), KoinComponent {
                 editing = edit.active,
                 pagerHost = { pager, hostInsets, clearance ->
                     // Task 6b wires onWallpaper, onWidgets, onPages and onSettings to the sheets.
-                    EditModeHost(edit, insets = hostInsets, bottomClearance = clearance) { pager() }
+                    EditModeHost(
+                        edit,
+                        insets = hostInsets,
+                        bottomClearance = clearance,
+                        onBottomBarHeight = { editBarHeight = it },
+                    ) { pager() }
                 },
                 pageContent = { page, padding ->
                     val density = LocalDensity.current
@@ -366,7 +371,9 @@ internal class HomeComponent : ScaffoldComponent(), KoinComponent {
                 },
                 // The Undo toast sits above the pager, the chrome and (Task 6) the sheet hosts;
                 // Plan 4's AI overlay goes above it.
-                undoHost = { clearance -> UndoHost(clearance) },
+                undoHost = { clearance ->
+                    UndoHost(undoClearance(edit.active, editBarHeight, clearance))
+                },
             )
         }
     }

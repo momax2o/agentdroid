@@ -20,12 +20,17 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -49,9 +54,16 @@ class EditModeController(
     private val scope: CoroutineScope,
     private val lock: suspend () -> Unit,
     private val unlock: suspend () -> Unit,
+    initiallyActive: Boolean = false,
 ) {
-    var active: Boolean by mutableStateOf(false)
+    var active: Boolean by mutableStateOf(initiallyActive)
         private set
+
+    init {
+        // Restored while editing: lock again. The scaffold saves its own lock, so this is
+        // normally a repeat, but it keeps the two in step whatever the scaffold restored.
+        if (initiallyActive) scope.launch { lock() }
+    }
 
     fun enter() {
         if (active) return
@@ -65,6 +77,38 @@ class EditModeController(
         scope.launch { unlock() }
     }
 }
+
+/**
+ * An [EditModeController] that survives recreation (font scale, dark mode, locale): it
+ * saves [EditModeController.active] and, when it comes back active, locks the scaffold
+ * again, so edit chrome, Back handling and the scaffold's saved lock always agree.
+ */
+@Composable
+fun rememberEditModeController(
+    scope: CoroutineScope,
+    lock: suspend () -> Unit,
+    unlock: suspend () -> Unit,
+): EditModeController {
+    val currentLock by rememberUpdatedState(lock)
+    val currentUnlock by rememberUpdatedState(unlock)
+    return rememberSaveable(
+        saver = Saver<EditModeController, Boolean>(
+            save = { it.active },
+            restore = {
+                EditModeController(scope, { currentLock() }, { currentUnlock() }, initiallyActive = it)
+            },
+        ),
+    ) {
+        EditModeController(scope, { currentLock() }, { currentUnlock() })
+    }
+}
+
+/**
+ * Where the Undo toast sits: above the edit bottom bar and its hint while editing (the
+ * bar's measured height already includes Home's own chrome clearance), else above Home's chrome.
+ */
+internal fun undoClearance(editing: Boolean, editBarHeight: Dp, chromeBottom: Dp): Dp =
+    if (editing && editBarHeight > 0.dp) editBarHeight else chromeBottom
 
 /** The pager's scale in edit mode: Home shrinks so you can see what you are changing. */
 internal const val EditPagerScale = 0.86f
@@ -94,6 +138,7 @@ fun EditModeHost(
     removeZoneActive: Boolean = false,
     insets: PaddingValues = PaddingValues(0.dp),
     bottomClearance: Dp = 0.dp,
+    onBottomBarHeight: (Dp) -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     EditModeContent(
@@ -107,6 +152,7 @@ fun EditModeHost(
         modifier = modifier,
         insets = insets,
         bottomClearance = bottomClearance,
+        onBottomBarHeight = onBottomBarHeight,
         pager = content,
     )
 }
@@ -137,6 +183,7 @@ internal fun EditModeContent(
     modifier: Modifier = Modifier,
     insets: PaddingValues = PaddingValues(0.dp),
     bottomClearance: Dp = 0.dp,
+    onBottomBarHeight: (Dp) -> Unit = {},
     pager: @Composable () -> Unit,
 ) {
     BackHandler(enabled = active, onBack = onDone)
@@ -188,7 +235,12 @@ internal fun EditModeContent(
             enter = expandVertically(GlassMotion.spatial(reduceMotion)) + fadeIn(GlassMotion.fade(reduceMotion)),
             exit = shrinkVertically(GlassMotion.spatial(reduceMotion)) + fadeOut(GlassMotion.fade(reduceMotion)),
         ) {
-            Column(Modifier.padding(bottom = bottomClearance)) {
+            val density = LocalDensity.current
+            Column(
+                Modifier
+                    .onSizeChanged { onBottomBarHeight(with(density) { it.height.toDp() }) }
+                    .padding(bottom = bottomClearance),
+            ) {
                 EditBottomBar(
                     onWallpaper = onWallpaper,
                     onWidgets = onWidgets,
