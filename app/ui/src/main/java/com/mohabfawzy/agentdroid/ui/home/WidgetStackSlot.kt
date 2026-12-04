@@ -1,5 +1,8 @@
 package com.mohabfawzy.agentdroid.ui.home
 
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,6 +53,7 @@ import de.mm20.launcher2.ui.launcher.sheets.WidgetPickerSheet
 import de.mm20.launcher2.ui.launcher.widgets.WidgetItem
 import de.mm20.launcher2.widgets.AppWidget
 import de.mm20.launcher2.widgets.Widget
+import java.util.UUID
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -57,6 +62,19 @@ import com.mohabfawzy.agentdroid.home.R as HomeR
 
 /** Where a widget stack sits: on Today (full width) or in a Your apps grid. */
 enum class StackPlacement { Today, Grid }
+
+/** The widget on show, always the fresh object from [visible] (an in-place update keeps the ID, not the object). */
+internal fun currentWidgetOf(visible: List<Widget>, currentId: UUID?): Widget? =
+    visible.firstOrNull { it.id == currentId } ?: visible.firstOrNull()
+
+/** The (from, to) indexes into [all] for moving widget [id] by [delta] places among [visible], or null. */
+internal fun moveIndexes(all: List<Widget>, visible: List<Widget>, id: UUID, delta: Int): Pair<Int, Int>? {
+    val at = visible.indexOfFirst { it.id == id }
+    val neighbour = visible.getOrNull(at + delta) ?: return null
+    val from = all.indexOfFirst { it.id == id }
+    val to = all.indexOfFirst { it.id == neighbour.id }
+    return if (from < 0 || to < 0) null else from to to
+}
 
 /** Test tag of the stack's pager (or, for a stack of one, of its single widget). */
 const val StackPagerTag = "stack_pager"
@@ -85,10 +103,10 @@ fun WidgetStackSlot(stackId: String, editMode: Boolean, placement: StackPlacemen
 
     var menuOpen by rememberSaveable { mutableStateOf(false) }
     var pickerOpen by rememberSaveable { mutableStateOf(false) }
-    var current by remember { mutableStateOf<Widget?>(null) }
+    var currentId by remember { mutableStateOf<UUID?>(null) }
 
     val visible = remember(widgets, hidden) { widgets.filter { it.id.toString() !in hidden } }
-    val currentWidget = current?.takeIf { c -> visible.any { it.id == c.id } } ?: visible.firstOrNull()
+    val currentWidget = currentWidgetOf(visible, currentId)
     val deletion = remember(vm, appWidgetHost) { vm.deletion(appWidgetHost::deleteAppWidgetId) }
     val removedLabel = stringResource(HomeR.string.home_undo_removed, currentWidget?.getLabel(context).orEmpty())
     val stackRemovedLabel = stringResource(
@@ -132,7 +150,7 @@ fun WidgetStackSlot(stackId: String, editMode: Boolean, placement: StackPlacemen
         modifier = modifier.fillMaxWidth(),
         onOpenMenu = { menuOpen = true },
         minHeight = minHeight,
-        onCurrentChange = { current = it },
+        onCurrentChange = { currentId = it.id },
     ) { widget ->
         WidgetItem(
             widget = widget,
@@ -148,8 +166,8 @@ fun WidgetStackSlot(stackId: String, editMode: Boolean, placement: StackPlacemen
         // Left and right are on screen: the stack's first widget is on the right in RTL.
         val leftDelta = if (rtl) 1 else -1
         fun swapWith(delta: Int) {
-            val neighbour = visible.getOrNull(index + delta) ?: return
-            vm.move(widgets.indexOf(currentWidget), widgets.indexOf(neighbour))
+            val (from, to) = moveIndexes(widgets, visible, currentWidget.id, delta) ?: return
+            vm.move(from, to)
         }
         val today = placement == StackPlacement.Today
         StackMenu(
@@ -295,7 +313,21 @@ fun WidgetStackContent(
                 Box(Modifier.testTag(StackPagerTag).padding(cardPadding)) { content(currentWidget) }
             }
         }
+        var dragged by remember { mutableFloatStateOf(0f) }
+        val dragThreshold = with(density) { 24.dp.toPx() }
+        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
         StackDots(
+            modifier = if (!stacked) Modifier else Modifier.draggable(
+                orientation = Orientation.Horizontal,
+                state = rememberDraggableState { dragged += it },
+                onDragStarted = { dragged = 0f },
+                onDragStopped = {
+                    // The strip belongs to the stack: a swipe on it steps the widget, never the Home page.
+                    val forward = if (rtl) dragged > dragThreshold else dragged < -dragThreshold
+                    val backward = if (rtl) dragged < -dragThreshold else dragged > dragThreshold
+                    if (forward && at < count - 1) goTo(at + 1) else if (backward && at > 0) goTo(at - 1)
+                },
+            ),
             count = count,
             current = at,
             onStep = { goTo((at + 1) % count) },

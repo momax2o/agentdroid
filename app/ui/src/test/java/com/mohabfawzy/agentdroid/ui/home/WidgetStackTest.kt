@@ -29,6 +29,8 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import com.mohabfawzy.agentdroid.glass.theme.GlassTheme
+import de.mm20.launcher2.widgets.AppWidget
+import de.mm20.launcher2.widgets.AppWidgetConfig
 import de.mm20.launcher2.widgets.CalendarWidget
 import de.mm20.launcher2.widgets.MusicWidget
 import de.mm20.launcher2.widgets.WeatherWidget
@@ -246,5 +248,34 @@ class WidgetStackTest {
     fun normalModeHasNoOptionsButton() {
         show(editMode = false)
         rule.onAllNodesWithTag(StackOptionsButtonTag).assertCountEquals(0)
+    }
+
+    /** The strip under the card belongs to the stack: swiping it steps the widget, not the Home page. */
+    @Test
+    fun swipeOnDotsChangesWidgetNotPage() {
+        show()
+        rule.onNodeWithTag(com.mohabfawzy.agentdroid.home.ui.StackDotsTag).performTouchInput { swipeLeft() }
+        rule.waitForIdle()
+        assertEquals("Widget 2 of 3: Media", position())
+        assertEquals(0, outer.currentPage)
+        // Past the last widget it still stays put.
+        repeat(3) {
+            rule.onNodeWithTag(com.mohabfawzy.agentdroid.home.ui.StackDotsTag).performTouchInput { swipeLeft() }
+            rule.waitForIdle()
+        }
+        assertEquals("Widget 3 of 3: Calendar", position())
+        assertEquals(0, outer.currentPage)
+    }
+
+    /** An in-place update keeps the ID and changes the object: the slot must resolve the fresh one. */
+    @Test
+    fun updatedWidgetCopyStillResolvesAndMoves() {
+        val old = AppWidget(UUID.randomUUID(), AppWidgetConfig(widgetId = 1, height = 100))
+        val updated = old.copy(config = old.config.copy(widgetId = 2))
+        val all = listOf<Widget>(weather, updated, calendar)
+        assertEquals(2, (currentWidgetOf(all, old.id) as AppWidget).config.widgetId)
+        assertEquals(1 to 2, moveIndexes(all, all, old.id, 1))
+        assertEquals(1 to 0, moveIndexes(all, all, old.id, -1))
+        assertEquals(null, moveIndexes(all, all, old.id, 5))
     }
 }

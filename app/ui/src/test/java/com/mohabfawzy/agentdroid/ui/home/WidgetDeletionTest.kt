@@ -77,4 +77,15 @@ class WidgetDeletionTest {
         WidgetDeletion(repo, { }).deleteStack("not-a-uuid")
         assertEquals(emptyList<Widget>(), repo.deleted)
     }
+
+    /** After an in-place update (same id, new widgetId) the removal commit releases the new ID. */
+    @Test
+    fun removalOfUpdatedWidgetReleasesNewId() = runTest {
+        val updated = external.copy(config = external.config.copy(widgetId = 77))
+        val fresh = currentWidgetOf(listOf(weather, updated), external.id)!!
+        val repo = FakeRepository(emptyMap<UUID?, List<Widget>>())
+        val released = mutableListOf<Int>()
+        WidgetDeletion(repo, { released += it }).deleteWidget(fresh)
+        assertEquals(listOf(77), released)
+    }
 }
