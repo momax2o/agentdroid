@@ -15,6 +15,12 @@ object AgentdroidStorage {
     const val SECRETS_PREFS = "agentdroid_secrets"
     const val CRASH_GUARD_FILE = "crash_guard"
 
+    /**
+     * Lives in `noBackupFilesDir`, outside the three backed-up locations, so it needs no
+     * backup-rule entry (spec 10).
+     */
+    const val CHAT_FILE = "agentdroid_chat.json"
+
     /** Directory under `files/` where DataStore keeps its files. */
     const val DATASTORE_DIR = "datastore"
 
