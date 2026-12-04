@@ -33,6 +33,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -97,12 +99,15 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.times
@@ -130,6 +135,9 @@ import de.mm20.launcher2.ui.launcher.search.SearchVM
 import de.mm20.launcher2.ui.launcher.search.filters.KeyboardFilterBar
 import de.mm20.launcher2.ui.launcher.searchbar.LauncherSearchBar
 import de.mm20.launcher2.ui.theme.transparency.transparency
+import com.mohabfawzy.agentdroid.glass.surface.SheetHandle
+import com.mohabfawzy.agentdroid.glass.surface.glassSheetBackground
+import com.mohabfawzy.agentdroid.glass.theme.GlassColors
 import com.mohabfawzy.agentdroid.glass.theme.GlassTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -1392,6 +1400,7 @@ internal fun LauncherScaffold(
                     .let { if (state.currentComponent?.hasIme == true) it.union(WindowInsets.ime) else it }
                     .add(searchBarInsets).add(filterBarInsets)
                     .asPaddingValues(),
+                statusBarInset = systemBarInsets.asPaddingValues().calculateTopPadding(),
             )
 
             Box(
@@ -1549,6 +1558,7 @@ private fun SecondaryPage(
     config: ScaffoldConfiguration,
     modifier: Modifier = Modifier,
     insets: PaddingValues,
+    statusBarInset: Dp,
 ) {
 
     val components = remember(config) {
@@ -1576,22 +1586,39 @@ private fun SecondaryPage(
         }
     }
 
+    val scope = rememberCoroutineScope()
     val component = state.currentComponent
 
     if (component != null) {
+        val layoutDirection = LocalLayoutDirection.current
+        val sheet = component.drawBackground
+        val sheetColors = secondaryPageSheetColors(
+            GlassTheme.colors,
+            state.currentProgress,
+            sheet,
+        )
 
         val mod = modifier
             .fillMaxSize()
+            .then(if (sheet) Modifier.padding(top = statusBarInset) else Modifier)
             .secondaryPageAnimation(
                 state,
-                config.backgroundColor.copy(alpha = MaterialTheme.transparency.background),
+                sheetColors,
             )
+        val componentInsets =
+            if (sheet) insets.withoutTopInset(statusBarInset, layoutDirection) else insets
         val composable = composables[component]
 
         CompositionLocalProvider(
             LocalScaffoldPage provides ScaffoldPage.Secondary
         ) {
-            composable?.invoke(mod, insets, state)
+            SecondaryPageFrame(
+                sheet = sheet,
+                modifier = mod,
+                onDismissRequest = { scope.launch { state.navigateBack() } },
+            ) { frameModifier ->
+                composable?.invoke(frameModifier, componentInsets, state)
+            }
         }
     }
 
@@ -1607,6 +1634,62 @@ private fun SecondaryPage(
         }
     }
 }
+
+/**
+ * Wraps a secondary page. With [sheet] the page gets the Glass sheet's Close
+ * handle at its top centre, the tap and TalkBack alternative to swiping down.
+ * Without it, [content] gets [modifier] directly, exactly as before.
+ */
+@Composable
+internal fun SecondaryPageFrame(
+    sheet: Boolean,
+    modifier: Modifier,
+    onDismissRequest: () -> Unit,
+    content: @Composable (Modifier) -> Unit,
+) {
+    if (sheet) {
+        Box(modifier = modifier) {
+            content(Modifier.fillMaxSize())
+            SheetHandle(
+                onDismissRequest = onDismissRequest,
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
+        }
+    } else {
+        content(modifier)
+    }
+}
+
+/**
+ * The secondary page's sheet colours at [progress]: the sheet's top, bottom and
+ * highlight alphas scaled by the progress, so the sheet fades in with the page.
+ * Null when the component draws no background: then there is no sheet.
+ */
+internal fun secondaryPageSheetColors(
+    colors: GlassColors,
+    progress: Float,
+    drawBackground: Boolean,
+): GlassColors? {
+    if (!drawBackground) return null
+    val p = progress.coerceIn(0f, 1f)
+    return colors.copy(
+        sheetTop = colors.sheetTop.copy(alpha = colors.sheetTop.alpha * p),
+        sheetBottom = colors.sheetBottom.copy(alpha = colors.sheetBottom.alpha * p),
+        sheetHighlight = colors.sheetHighlight.copy(alpha = colors.sheetHighlight.alpha * p),
+    )
+}
+
+/** These insets with [top] taken off the top (never below 0). */
+internal fun PaddingValues.withoutTopInset(top: Dp, layoutDirection: LayoutDirection): PaddingValues =
+    PaddingValues(
+        start = calculateStartPadding(layoutDirection),
+        top = (calculateTopPadding() - top).coerceAtLeast(0.dp),
+        end = calculateEndPadding(layoutDirection),
+        bottom = calculateBottomPadding(),
+    )
+
+private fun Modifier.glassSheet(colors: GlassColors?, cornerRadius: Dp = 28.dp): Modifier =
+    if (colors == null) this else this.glassSheetBackground(colors, cornerRadius)
 
 private fun Modifier.homePageAnimation(
     state: LauncherScaffoldState,
@@ -1660,17 +1743,14 @@ private fun Modifier.homePageAnimation(
 
 private fun Modifier.secondaryPageAnimation(
     state: LauncherScaffoldState,
-    backgroundColor: Color,
+    sheetColors: GlassColors?,
 ): Modifier {
     val dir = state.currentGesture ?: return this
-    val component = state.currentComponent ?: return this
-
-    val background =
-        if (component.drawBackground) backgroundColor.copy(alpha = backgroundColor.alpha * state.currentProgress) else Color.Transparent
+    if (state.currentComponent == null) return this
 
     if (state.currentAnimation == ScaffoldAnimation.Rubberband) {
         return this then Modifier
-            .background(background)
+            .glassSheet(sheetColors)
             .graphicsLayer {
                 translationX =
                     if (dir.orientation == Orientation.Horizontal) state.currentOffset.x else 0f
@@ -1688,7 +1768,7 @@ private fun Modifier.secondaryPageAnimation(
     }
     if (state.currentAnimation == ScaffoldAnimation.ZoomIn) {
         return this then Modifier
-            .background(background)
+            .glassSheet(sheetColors)
             .graphicsLayer {
                 scaleX = 1f - ((1f - state.currentProgress) * 0.03f)
                 scaleY = 1f - ((1f - state.currentProgress) * 0.03f)
@@ -1713,6 +1793,16 @@ private fun Modifier.secondaryPageAnimation(
             )
         }
         .composed {
+            if (sheetColors != null) {
+                // The Glass sheet: 28dp top corners that flatten over the last 5% of
+                // the progress, as the upstream shape did.
+                val p = if (state.currentProgress < 0.95f) 1f
+                else 1f - ((state.currentProgress - 0.95f) * 20f).coerceIn(0f, 1f)
+                val radius = 28.dp * p
+                return@composed Modifier
+                    .glassSheet(sheetColors, radius)
+                    .clip(RoundedCornerShape(topStart = radius, topEnd = radius))
+            }
             val shape = MaterialTheme.shapes.extraLarge.let {
                 if (state.currentProgress < 0.95f) {
                     it
@@ -1737,9 +1827,8 @@ private fun Modifier.secondaryPageAnimation(
                 }
             }
 
-            Modifier
-                .background(background, shape)
-                .clip(shape)
+            // No sheet: the page is only clipped, as upstream did with a transparent background.
+            Modifier.clip(shape)
         }
 }
 
