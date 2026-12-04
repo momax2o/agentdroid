@@ -17,8 +17,10 @@ import com.mohabfawzy.agentdroid.home.layout.GridSize
 import com.mohabfawzy.agentdroid.home.layout.addApp
 import com.mohabfawzy.agentdroid.home.layout.keysInUse
 import com.mohabfawzy.agentdroid.home.pages.PageSet
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -69,27 +71,28 @@ fun appHomeMenuEntry(addToHome: Boolean, favoritesEnabled: Boolean, onHome: Bool
 
 /**
  * [AddToHome] over a layout store. The write itself ([commit]) re-checks the
- * layout it is handed, so a stale [currentLayout] can only make the answer
- * wrong, never overwrite or double-place an app.
+ * layout and the page count it is handed, so stale cached values can only make
+ * the answer wrong, never overwrite or double-place an app.
  *
  * @param currentLayout the last known layout, or null before the first load.
- * @param appsPages how many Your apps pages exist.
- * @param commit applies a transform to the stored layout (`AgentdroidPrefs.updateLayout`).
+ * @param knownPages the last known Your apps page count, or null before the first load.
+ * @param commit reads the stored page count and applies `build(storedLayout, pages)` to
+ *   the stored layout. Both come from the store when the write runs, not from a cache.
  */
 class HomeAdder(
     private val currentLayout: () -> HomeLayout?,
-    private val appsPages: () -> Int,
-    private val commit: (transform: (HomeLayout) -> HomeLayout) -> Unit,
+    private val knownPages: () -> Int?,
+    private val commit: (build: (HomeLayout, Int) -> HomeLayout) -> Unit,
     private val newId: () -> String = { UUID.randomUUID().toString() },
 ) : AddToHome {
     override fun add(key: String): Boolean {
-        val pages = appsPages()
         val known = currentLayout()
-        if (known != null) {
+        val knownPageCount = knownPages()
+        if (known != null && knownPageCount != null) {
             if (key in known.keysInUse()) return true
-            if (known.addApp(key, pages, GridSize(), newId = "check") == null) return false
+            if (known.addApp(key, knownPageCount, GridSize(), newId = "check") == null) return false
         }
-        commit { layout ->
+        commit { layout, pages ->
             if (key in layout.keysInUse()) layout
             else layout.addApp(key, pages, GridSize(), newId()) ?: layout
         }
@@ -97,25 +100,39 @@ class HomeAdder(
     }
 }
 
-/** Holds Home's layout while the drawer is on screen, and adds apps to it. */
-class AddToHomeVM : ViewModel(), KoinComponent {
-    private val prefs: AgentdroidPrefs by inject()
-
+/**
+ * Home's layout and page count, kept current (eagerly, so [adder] never reads an
+ * uncollected flow's initial value), and the [AddToHome] over them. The page
+ * count the write uses is read from [prefs] when it runs.
+ */
+class HomeAddController(private val prefs: AgentdroidPrefs, private val scope: CoroutineScope) {
     private val layout: StateFlow<HomeLayout?> =
-        prefs.layout.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+        prefs.layout.stateIn(scope, SharingStarted.Eagerly, null)
 
-    private val pages: StateFlow<Int> = prefs.settings.map(PageSet::appsPageCount)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 1)
+    private val pages: StateFlow<Int?> = prefs.settings.map { PageSet.appsPageCount(it) }
+        .stateIn(scope, SharingStarted.Eagerly, null)
 
-    /** Collected by the drawer: keeps [layout] current while it is open. */
     val keysOnHome: StateFlow<Set<String>> = layout.map { it?.keysInUse() ?: emptySet() }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+        .stateIn(scope, SharingStarted.Eagerly, emptySet())
 
     val adder: AddToHome = HomeAdder(
         currentLayout = { layout.value },
-        appsPages = { pages.value },
-        commit = { transform -> viewModelScope.launch { prefs.updateLayout(transform) } },
+        knownPages = { pages.value },
+        commit = { build ->
+            scope.launch {
+                val count = PageSet.appsPageCount(prefs.settings.first())
+                prefs.updateLayout { build(it, count) }
+            }
+        },
     )
+}
+
+/** Holds [HomeAddController] for the drawer. */
+class AddToHomeVM : ViewModel(), KoinComponent {
+    private val prefs: AgentdroidPrefs by inject()
+    private val controller = HomeAddController(prefs, viewModelScope)
+    val keysOnHome: StateFlow<Set<String>> get() = controller.keysOnHome
+    val adder: AddToHome get() = controller.adder
 }
 
 /** Provides [LocalAddToHome] and [LocalKeysOnHome] to [content]: the drawer in launcher mode. */

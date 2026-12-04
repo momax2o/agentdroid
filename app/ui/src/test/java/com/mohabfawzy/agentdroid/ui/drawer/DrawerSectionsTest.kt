@@ -456,4 +456,29 @@ class DrawerSectionsTest {
         assertEquals(AppHomeMenuEntry.FavoritesStar, appHomeMenuEntry(addToHome = false, favoritesEnabled = true, onHome = false))
         assertEquals(AppHomeMenuEntry.None, appHomeMenuEntry(addToHome = false, favoritesEnabled = false, onHome = false))
     }
+
+    private fun appOf(label: String, user: UserHandle): Application = Proxy.newProxyInstance(
+        Application::class.java.classLoader,
+        arrayOf(Application::class.java),
+    ) { proxy, method, args ->
+        when (method.name) {
+            "getKey" -> "app://$label"
+            "getLabel" -> label
+            "getUser" -> user
+            "equals" -> proxy === args?.get(0)
+            "hashCode" -> System.identityHashCode(proxy)
+            else -> null
+        }
+    } as Application
+
+    @Test
+    fun forNowNeverShowsAppsOfALockedPrivateProfile() {
+        val mine = appOf("Mail", personal.userHandle)
+        val secret = appOf("Secret", private.userHandle)
+        val job = appOf("Slack", work.userHandle)
+        val shown = drawerForNow(listOf(secret, mine, job), listOf(personal, work, private))
+        assertEquals(listOf<Any>(mine), shown)
+        // Nothing is known about the profiles yet: nothing is shown.
+        assertEquals(emptyList<Any>(), drawerForNow(listOf(mine), emptyList()))
+    }
 }

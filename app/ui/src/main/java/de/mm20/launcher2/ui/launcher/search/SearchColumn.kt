@@ -39,6 +39,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mohabfawzy.agentdroid.home.drawer.AlphabetIndex
 import com.mohabfawzy.agentdroid.ui.drawer.DrawerScrubberOverlay
 import com.mohabfawzy.agentdroid.ui.drawer.DrawerSections
+import com.mohabfawzy.agentdroid.ui.drawer.drawerForNow
 import com.mohabfawzy.agentdroid.ui.drawer.drawerProfileTabs
 import com.mohabfawzy.agentdroid.ui.drawer.drawerSelectedTab
 import com.mohabfawzy.agentdroid.ui.drawer.drawerTabApps
@@ -131,7 +132,8 @@ fun SearchColumn(
     // Private tabs (upstream's AppResults) follow them. The tabs are the visible profiles minus
     // Personal; the stored selection stays an index into the visible profiles, as upstream keeps it.
     val drawerMode = drawerLayout && isSearchEmpty
-    val forNow by viewModel.forNow.collectAsState()
+    val rawForNow by viewModel.forNow.collectAsState()
+    val forNow = remember(rawForNow, profiles) { drawerForNow(rawForNow, profiles) }
     val drawerApps by remember { derivedStateOf { AlphabetIndex.sortedForSections(apps.toList()) { it.labelOverride ?: it.label } } }
     val forNowFirstItem = if (forNow.isEmpty()) 0 else 1
     val drawerSections by remember(columns, forNowFirstItem) {

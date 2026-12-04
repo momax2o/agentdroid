@@ -1,6 +1,8 @@
 package com.mohabfawzy.agentdroid.ui.drawer
 
 import de.mm20.launcher2.profiles.Profile
+import de.mm20.launcher2.search.Application
+import de.mm20.launcher2.search.SavableSearchable
 
 /**
  * The drawer's profile tabs (F32). Personal is the A-Z list itself, so the tabs
@@ -39,4 +41,15 @@ fun <T> drawerTabApps(tab: Profile?, work: T, private: T): T? = when (tab?.type)
     Profile.Type.Work -> work
     Profile.Type.Private -> private
     else -> null
+}
+
+/**
+ * FOR NOW, filtered for privacy: only apps of the Personal profile. An app from Work
+ * or Private never shows in a row that is always on screen, so a locked or quiet
+ * profile cannot leak through it (those apps stay behind their tabs, which honour
+ * the lock). An app of an unknown profile, or any non-app item, is left out.
+ */
+fun drawerForNow(items: List<SavableSearchable>, profiles: List<Profile>): List<SavableSearchable> {
+    val personal = profiles.firstOrNull { it.type == Profile.Type.Personal }?.userHandle ?: return emptyList()
+    return items.filter { it is Application && it.user == personal }
 }

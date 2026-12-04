@@ -5,6 +5,16 @@ import com.mohabfawzy.agentdroid.data.HomeItem
 import com.mohabfawzy.agentdroid.data.HomeLayout
 import com.mohabfawzy.agentdroid.home.layout.GridSize
 import com.mohabfawzy.agentdroid.home.layout.keysInUse
+import androidx.datastore.core.DataStore
+import com.mohabfawzy.agentdroid.data.AgentdroidData
+import com.mohabfawzy.agentdroid.data.AgentdroidPrefs
+import com.mohabfawzy.agentdroid.data.HomeSettings
+import com.mohabfawzy.agentdroid.data.PageKind
+import com.mohabfawzy.agentdroid.data.PageRef
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -23,8 +33,8 @@ class AddToHomeTest {
     private var ids = 0
     private fun adder(store: FakeStore, pages: Int = 1, known: Boolean = true) = HomeAdder(
         currentLayout = { if (known) store.layout else null },
-        appsPages = { pages },
-        commit = store::commit,
+        knownPages = { if (known) pages else null },
+        commit = { build -> store.commit { build(it, pages) } },
         newId = { "id${ids++}" },
     )
 
@@ -79,5 +89,44 @@ class AddToHomeTest {
         val before = store.layout
         assertTrue("optimistic while unknown", adder(store, pages = 1, known = false).add("app://new"))
         assertEquals("but a full layout is never overwritten", before, store.layout)
+    }
+
+    // The production object: HomeAddController over a prefs object on an in-memory store.
+
+    private class MemoryStore(initial: AgentdroidData) : DataStore<AgentdroidData> {
+        private val state = MutableStateFlow(initial)
+        override val data: Flow<AgentdroidData> = state
+        override suspend fun updateData(transform: suspend (t: AgentdroidData) -> AgentdroidData): AgentdroidData {
+            state.value = transform(state.value)
+            return state.value
+        }
+        val current get() = state.value
+    }
+
+    private fun twoAppsPages() = HomeSettings(
+        pages = listOf(
+            PageRef(PageKind.Today),
+            PageRef(PageKind.Apps, 0),
+            PageRef(PageKind.Apps, 1),
+        ),
+    )
+
+    @Test
+    fun controllerPlacesOnPageTwoWhenPageOneIsFull() {
+        val store = MemoryStore(AgentdroidData(settings = twoAppsPages(), layout = HomeLayout(grid = full(), seeded = true)))
+        val controller = HomeAddController(AgentdroidPrefs(store), CoroutineScope(Dispatchers.Unconfined))
+        assertTrue("page 2 has room, so not full", controller.adder.add("app://new"))
+        val placed = store.current.layout.grid.single { it.item == HomeItem.App("app://new") }
+        assertEquals(listOf(1, 0, 0), listOf(placed.page, placed.x, placed.y))
+        assertTrue("app://new" in controller.keysOnHome.value)
+    }
+
+    @Test
+    fun controllerSaysFullWhenEveryPageIsFull() {
+        val layout = HomeLayout(grid = full(0) + full(1), seeded = true)
+        val store = MemoryStore(AgentdroidData(settings = twoAppsPages(), layout = layout))
+        val controller = HomeAddController(AgentdroidPrefs(store), CoroutineScope(Dispatchers.Unconfined))
+        assertFalse(controller.adder.add("app://new"))
+        assertEquals(layout, store.current.layout)
     }
 }
