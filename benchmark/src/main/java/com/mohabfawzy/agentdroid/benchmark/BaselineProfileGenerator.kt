@@ -2,7 +2,6 @@ package com.mohabfawzy.agentdroid.benchmark
 
 import androidx.benchmark.macro.junit4.BaselineProfileRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.uiautomator.By
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -15,25 +14,23 @@ class BaselineProfileGenerator {
     @Test
     fun generate() = rule.collect(
         packageName = targetPackage,
-        includeInStartupProfile = true,
+        includeInStartupProfile = false,
     ) {
         // Cold start.
         pressHome()
         startLauncher()
         device.waitForIdle()
 
-        // Open the drawer and scroll.
+        // Open the drawer (fails if it did not open) and scroll.
         openDrawer()
         flingList()
         flingList()
 
-        // Type "a" into search, then close.
-        val search = device.findObject(By.clazz("android.widget.EditText"))
-        if (search != null) {
-            search.click()
-            search.text = "a"
-            device.waitForIdle()
-        }
+        // Type "a" into search (fails if the field is missing), then close.
+        val search = findSearchField()
+        search.click()
+        search.text = "a"
+        device.waitForIdle()
         device.pressBack()
         device.waitForIdle()
         device.pressBack()

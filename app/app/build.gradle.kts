@@ -153,8 +153,17 @@ dependencies {
 }
 
 baselineProfile {
-    // Profile is generated on the connected phone and committed under src/personal/generated.
+    // Profile is generated on the connected phone and committed under the plugin's generated folder (src/personalRelease/generated/baselineProfiles).
     automaticGenerationDuringBuild = false
     saveInSrc = true
     mergeIntoMain = false
+}
+
+// Variants created by the baselineprofile plugin (cloned from release): install beside a real release build.
+androidComponents {
+    onVariants { variant ->
+        if (variant.buildType == "benchmarkRelease" || variant.buildType == "nonMinifiedRelease") {
+            variant.applicationId.set("com.mohabfawzy.agentdroid.benchmark")
+        }
+    }
 }

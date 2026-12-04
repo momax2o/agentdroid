@@ -16,6 +16,10 @@ android {
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Package under test: the app's measured variants carry the ".benchmark" suffix (see app build file).
+        testInstrumentationRunnerArguments["targetAppId"] = "com.mohabfawzy.agentdroid.benchmark"
+        // Upstream Kvaesitso release is not profileable; only that error is suppressed. Agentdroid is profileable.
+        testInstrumentationRunnerArguments["androidx.benchmark.suppressErrors"] = "NOT-PROFILEABLE"
     }
 
     compileOptions {
@@ -40,7 +44,6 @@ baselineProfile {
 
 dependencies {
     implementation(libs.androidx.junit)
-    implementation(libs.androidx.espresso.core)
     implementation(libs.androidx.uiautomator)
     implementation(libs.androidx.benchmark.macro.junit4)
 }
