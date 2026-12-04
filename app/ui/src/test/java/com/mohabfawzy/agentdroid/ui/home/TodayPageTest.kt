@@ -296,6 +296,8 @@ class TodayPageTest {
             TimedEvent("Call", t(14), t(14, 15)),
             timedEventOf("Call", ms(2026, 12, 4, 14, 0), ms(2026, 12, 4, 14, 0), day, zone),
         )
+        // Ended exactly at the start of the day: over, not a phantom 00:00-00:15 meeting.
+        assertNull(timedEventOf("Late", ms(2026, 12, 3, 22, 0), ms(2026, 12, 4, 0, 0), day, zone))
         // Not on this day at all.
         assertNull(timedEventOf("Later", ms(2026, 12, 5, 10, 0), ms(2026, 12, 5, 11, 0), day, zone))
         assertNull(timedEventOf("Earlier", ms(2026, 12, 3, 10, 0), ms(2026, 12, 3, 11, 0), day, zone))

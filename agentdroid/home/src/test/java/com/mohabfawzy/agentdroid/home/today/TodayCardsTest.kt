@@ -127,6 +127,24 @@ class TodayCardsTest {
         for (line in 0 until layout.lineCount) assertFalse(layout.isLineEllipsized(line))
     }
 
+    /** C1: the chips of a new text must never be measured against the old text's layout. */
+    @Test
+    fun greetingSurvivesAModelChange() {
+        val model = androidx.compose.runtime.mutableStateOf(
+            GreetingModel(Salutation.Morning, listOf(DayClause.Free(t(10), t(14)))),
+        )
+        show { GreetingLine(model.value, is24h = false, staleMinutes = null, onOpenWaiting = {}) }
+        rule.waitForIdle()
+        model.value = waitingGreeting
+        rule.waitForIdle()
+        val layout = textLayoutOf(hasText("Morning.", substring = true))
+        val rendering = renderGreeting(waitingGreeting, is24h = false, res = resources)
+        assertEquals(rendering.text, layout.layoutInput.text.text)
+        val paths = chipPaths(layout, rendering.chips)
+        assertEquals(2, paths.size)
+        assertTrue(paths.all { !it.path.isEmpty })
+    }
+
     @Test
     fun greetingMirrorsInRtl() {
         show(direction = LayoutDirection.Rtl) {

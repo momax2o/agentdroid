@@ -158,9 +158,9 @@ private fun unfence(raw: String): GreetingRendering {
 }
 
 /** A chip's outline in the text layout, found once per layout. */
-private class ChipPath(val kind: ChipKind, val path: Path)
+internal class ChipPath(val kind: ChipKind, val path: Path)
 
-private fun chipPaths(layout: TextLayoutResult, chips: List<ChipSpan>): Array<ChipPath> =
+internal fun chipPaths(layout: TextLayoutResult, chips: List<ChipSpan>): Array<ChipPath> =
     Array(chips.size) { i -> ChipPath(chips[i].kind, layout.getPathForRange(chips[i].start, chips[i].end)) }
 
 /**
@@ -202,7 +202,9 @@ fun GreetingLine(
         }
     }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
-    val paths = remember(layout, rendering) { layout?.let { chipPaths(it, rendering.chips) } }
+    // The layout lags the text by a frame: only use one that was laid out for this very text.
+    val current = layout?.takeIf { it.layoutInput.text.text == rendering.text }
+    val paths = remember(current, rendering) { current?.let { chipPaths(it, rendering.chips) } }
 
     val density = LocalDensity.current
     val fill = remember(density, colors) {

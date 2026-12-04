@@ -285,7 +285,7 @@ fun TodayPage(scroll: ScrollState, editMode: Boolean, modifier: Modifier) {
     val actions = remember(vm, context) {
         TodayActions(
             openWaiting = vm::openWaiting,
-            turnOnCalendar = { (context as? AppCompatActivity)?.let(vm::requestCalendarAccess) },
+            turnOnCalendar = { context.findActivity()?.let(vm::requestCalendarAccess) },
         )
     }
     val slots = remember(editMode, pinnedChat) {
@@ -324,4 +324,14 @@ private fun FavoriteCell(item: SavableSearchable) {
     CompositionLocalProvider(LocalGridSettings provides grid) {
         GridItem(item = item, showLabels = true)
     }
+}
+
+/** The activity behind [this], looking through any [android.content.ContextWrapper]s. */
+internal fun android.content.Context.findActivity(): AppCompatActivity? {
+    var c: android.content.Context? = this
+    while (c is android.content.ContextWrapper) {
+        if (c is AppCompatActivity) return c
+        c = c.baseContext
+    }
+    return null
 }

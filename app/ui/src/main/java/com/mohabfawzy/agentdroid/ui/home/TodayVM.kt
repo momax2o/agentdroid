@@ -110,6 +110,8 @@ internal fun timedEventOf(
     val end = Instant.ofEpochMilli(endMillis).atZone(zone)
     val start = Instant.ofEpochMilli(startMillis ?: endMillis).atZone(zone)
     if (start.toLocalDate() > day || end.toLocalDate() < day) return null
+    // Ended at or before the start of the day (a zero-length reminder aside): over, not today's.
+    if (start != end && !end.toLocalTime().isAfter(LocalTime.MIDNIGHT) && end.toLocalDate() == day) return null
     val from = if (start.toLocalDate() < day) LocalTime.MIDNIGHT else start.toLocalTime().withSecond(0).withNano(0)
     val lastMinute = LocalTime.of(23, 59)
     var to = if (end.toLocalDate() > day) lastMinute else end.toLocalTime().withSecond(0).withNano(0)
