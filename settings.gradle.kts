@@ -29,6 +29,7 @@ include(":core:shared")
 include(":core:applock")
 include(":agentdroid:core")
 include(":agentdroid:safemode")
+include(":agentdroid:glass")
 
 include(":data:appshortcuts")
 include(":data:customattrs")

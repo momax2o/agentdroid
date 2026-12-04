@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="glass_sheet_close">Close</string>
+    <string name="glass_page_dots">Page %1$d of %2$d: %3$s</string>
+    <string name="glass_page_go_to">Go to %1$s</string>
+    <string name="glass_settings_section">Glass</string>
+    <string name="glass_theme_info_title">Theme</string>
+    <string name="glass_theme_info_summary">Glass, dark</string>
+    <string name="glass_dot_field_title">Use Dot field wallpaper</string>
+    <string name="glass_dot_field_summary">Sets your home screen wallpaper to the dark dot field</string>
+    <string name="glass_dot_field_applied">Dot field wallpaper set</string>
+    <string name="glass_dot_field_failed">Couldn\'t set the wallpaper. Try again.</string>
+    <string name="glass_gallery_title">Glass gallery</string>
+</resources>
