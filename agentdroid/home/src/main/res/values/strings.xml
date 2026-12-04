@@ -44,6 +44,8 @@
     <string name="home_timeline_next_in">Next in %1$s</string>
     <string name="home_timeline_no_access">Calendar access is off</string>
     <string name="home_timeline_turn_on">Turn on</string>
+    <!-- One meeting for a screen reader: title, start to end -->
+    <string name="home_timeline_meeting_a11y">%1$s, %2$s to %3$s</string>
 
     <!-- Status -->
     <string name="home_battery_charging">Charging · %1$d%%</string>
