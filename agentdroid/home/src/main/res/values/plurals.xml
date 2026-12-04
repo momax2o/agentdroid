@@ -17,7 +17,7 @@
     </plurals>
 
     <plurals name="home_folder_a11y">
-        <item quantity="one">Folder %1$s, %2$d apps</item>
+        <item quantity="one">Folder %1$s, %2$d app</item>
         <item quantity="other">Folder %1$s, %2$d apps</item>
     </plurals>
 </resources>

@@ -229,6 +229,47 @@ class HomeLayoutOpsTest {
         assertEquals(twoApps, twoApps.removeGridEntry("nope"))
     }
 
+    // --- folder records follow their references (grid entries and dock slots) ---
+
+    private val folderRec = FolderEntry("f1", "F", listOf("app://a:a", "app://b:b"))
+    private val gridFolder = GridEntry("fe", 0, 1, 1, item = HomeItem.Folder("f1"))
+
+    @Test
+    fun movingAFolderFromGridToDockKeepsItsRecord() {
+        val start = HomeLayout(grid = listOf(gridFolder), folders = listOf(folderRec))
+        val moved = start.setDock(0, HomeItem.Folder("f1")).removeGridEntry("fe")
+        assertEquals(listOf(folderRec), moved.folders)
+        assertEquals(setOf("app://a:a", "app://b:b"), moved.keysInUse())
+    }
+
+    @Test
+    fun clearingADockFolderDropsItsRecordAndKeys() {
+        val start = HomeLayout(dock = listOf(DockEntry(2, HomeItem.Folder("f1"))), folders = listOf(folderRec))
+        val cleared = start.setDock(2, null)
+        assertTrue(cleared.folders.isEmpty())
+        assertTrue(cleared.keysInUse().isEmpty())
+    }
+
+    @Test
+    fun replacingADockFolderWithAnAppDropsItsRecord() {
+        val start = HomeLayout(dock = listOf(DockEntry(2, HomeItem.Folder("f1"))), folders = listOf(folderRec))
+        val replaced = start.setDock(2, HomeItem.App("app://z:z"))
+        assertTrue(replaced.folders.isEmpty())
+        assertEquals(setOf("app://z:z"), replaced.keysInUse())
+    }
+
+    @Test
+    fun aFolderReferencedByGridAndDockSurvivesRemovingEither() {
+        val both = HomeLayout(
+            dock = listOf(DockEntry(0, HomeItem.Folder("f1"))),
+            grid = listOf(gridFolder),
+            folders = listOf(folderRec),
+        )
+        assertEquals(listOf(folderRec), both.removeGridEntry("fe").folders)
+        assertEquals(listOf(folderRec), both.setDock(0, null).folders)
+        assertTrue(both.removeGridEntry("fe").setDock(0, null).folders.isEmpty())
+    }
+
     // --- dock ---
 
     @Test
@@ -352,6 +393,7 @@ class HomeLayoutOpsTest {
             grid = listOf(
                 app("a", "app://a:a", 0, 0),
                 GridEntry("s", 0, 0, 1, 4, 1, HomeItem.Stack("gs")),
+                GridEntry("fe", 0, 1, 0, item = HomeItem.Folder("f")),
             ),
             folders = listOf(FolderEntry("f", "F", listOf("app://f1:f", "app://f2:f"))),
             today = listOf("ts"),

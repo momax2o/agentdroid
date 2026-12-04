@@ -89,10 +89,22 @@ private fun HomeLayout.withFolderKeys(folderId: String, keys: List<String>): Hom
 fun HomeLayout.setDock(position: Int, item: HomeItem?): HomeLayout {
     if (position < 0) return this
     if (item is HomeItem.Stack) return this
+    val replaced = (dock.firstOrNull { it.position == position }?.item as? HomeItem.Folder)?.folderId
     val rest = dock.filterNot { it.position == position }
     val next = if (item == null) rest else (rest + DockEntry(position, item)).sortedBy { it.position }
-    return copy(dock = next)
+    return copy(dock = next).dropIfUnreferenced(replaced)
 }
+
+/** The folder IDs that a grid entry or a dock slot points at. */
+private fun HomeLayout.referencedFolderIds(): Set<String> = buildSet {
+    grid.forEach { (it.item as? HomeItem.Folder)?.let { f -> add(f.folderId) } }
+    dock.forEach { (it.item as? HomeItem.Folder)?.let { f -> add(f.folderId) } }
+}
+
+/** A folder record lives while any grid entry or dock slot references it. */
+private fun HomeLayout.dropIfUnreferenced(folderId: String?): HomeLayout =
+    if (folderId == null || folderId in referencedFolderIds()) this
+    else copy(folders = folders.filterNot { it.id == folderId })
 
 /** Moves a Today stack up (negative) or down (positive), stopping at the ends. */
 fun HomeLayout.moveToday(stackId: String, delta: Int): HomeLayout {
@@ -106,14 +118,14 @@ fun HomeLayout.moveToday(stackId: String, delta: Int): HomeLayout {
     return copy(today = list)
 }
 
-/** Removes a grid entry. Removing a folder's entry removes the folder record too. */
+/**
+ * Removes a grid entry. A folder's record goes with its last reference: it stays
+ * while a dock slot (or another grid entry) still points at it.
+ */
 fun HomeLayout.removeGridEntry(id: String): HomeLayout {
     val entry = grid.firstOrNull { it.id == id } ?: return this
     val folderId = (entry.item as? HomeItem.Folder)?.folderId
-    return copy(
-        grid = grid.filterNot { it.id == id },
-        folders = if (folderId == null) folders else folders.filterNot { it.id == folderId },
-    )
+    return copy(grid = grid.filterNot { it.id == id }).dropIfUnreferenced(folderId)
 }
 
 fun HomeLayout.removeTodayStack(stackId: String): HomeLayout = copy(today = today - stackId)
@@ -148,11 +160,12 @@ fun shouldPrune(loadedAppCount: Int): Boolean = loadedAppCount > 0
 
 // Queries ----------------------------------------------------------------------
 
-/** Every app key placed anywhere: the dock, the grid and the folders. */
+/** Every app key placed anywhere: the dock, the grid and the folders something points at. */
 fun HomeLayout.keysInUse(): Set<String> = buildSet {
     dock.forEach { (it.item as? HomeItem.App)?.let { app -> add(app.key) } }
     grid.forEach { (it.item as? HomeItem.App)?.let { app -> add(app.key) } }
-    folders.forEach { addAll(it.keys) }
+    val referenced = referencedFolderIds()
+    folders.filter { it.id in referenced }.forEach { addAll(it.keys) }
 }
 
 /** Every stack ID: those on Today and those on Your apps pages. */
