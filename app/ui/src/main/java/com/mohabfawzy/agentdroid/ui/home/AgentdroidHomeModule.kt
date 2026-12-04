@@ -1,0 +1,32 @@
+package com.mohabfawzy.agentdroid.ui.home
+
+import com.mohabfawzy.agentdroid.data.AgentdroidPrefs
+import com.mohabfawzy.agentdroid.home.seams.AgentSource
+import com.mohabfawzy.agentdroid.home.seams.ArtifactSource
+import com.mohabfawzy.agentdroid.home.seams.ArtifactSurface
+import com.mohabfawzy.agentdroid.home.seams.BrowserArtifactSurface
+import com.mohabfawzy.agentdroid.home.seams.NoAgentSource
+import com.mohabfawzy.agentdroid.home.seams.NoArtifactSource
+import com.mohabfawzy.agentdroid.home.seams.NoPinnedChatCard
+import com.mohabfawzy.agentdroid.home.seams.NoWaitingSource
+import com.mohabfawzy.agentdroid.home.seams.OrbController
+import com.mohabfawzy.agentdroid.home.seams.PinnedChatCard
+import com.mohabfawzy.agentdroid.home.seams.SearchOrbController
+import com.mohabfawzy.agentdroid.home.seams.WaitingSource
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import org.koin.android.ext.koin.androidContext
+import org.koin.dsl.module
+
+/** Home's bindings: its settings store and the seams later plans replace. */
+val agentdroidHomeModule = module {
+    single { AgentdroidPrefs.create(androidContext(), CoroutineScope(SupervisorJob() + Dispatchers.IO)) }
+
+    single<AgentSource> { NoAgentSource } // Plan 5 replaces
+    single<WaitingSource> { NoWaitingSource } // Plan 5 replaces
+    single<ArtifactSource> { NoArtifactSource } // Plan 5 replaces
+    single<ArtifactSurface> { BrowserArtifactSurface } // Plan 5 replaces
+    single<PinnedChatCard> { NoPinnedChatCard } // Plan 5 replaces
+    single<OrbController> { SearchOrbController } // Plan 4 replaces
+}

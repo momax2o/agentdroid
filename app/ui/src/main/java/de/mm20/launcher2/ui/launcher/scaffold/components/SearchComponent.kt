@@ -28,6 +28,8 @@ import de.mm20.launcher2.ui.launcher.search.SearchVM
 internal class SearchComponent(
     private val reverse: Boolean = false,
     private val openKeyboard: Boolean = true,
+    /** Agentdroid: the search page is the app drawer (Plan 3 Task 9 gives it behaviour). */
+    private val drawerLayout: Boolean = false,
 ) : ScaffoldComponent() {
 
     private val lazyListState = LazyListState()
@@ -103,7 +105,8 @@ internal class SearchComponent(
                 userScrollEnabled = !state.isDragged,
                 onHideKeyboard = {
                     state.isSearchBarFocused = false
-                }
+                },
+                drawerLayout = drawerLayout,
             )
         }
     }

@@ -83,6 +83,34 @@ class DotOrbTest {
         assertEquals("a settled idle orb must equal the rest frame", 0, differing)
     }
 
+    /**
+     * Plan 3 Task 4 carry: the orb's core is drawn white at rest, and red only
+     * when something needs you. Still orbs draw the rest frame, so the centre
+     * dot (a core cell of the 7x7 pattern) is at full scale and alpha.
+     */
+    @Test(timeout = 10_000)
+    fun coreIsWhiteAndRedOnlyWhenItNeedsYou() {
+        composeTestRule.setContent {
+            GlassTheme(reduceMotion = true) {
+                Column {
+                    DotOrb("calm", Modifier.testTag("calm"), mode = OrbMode.Still)
+                    DotOrb("needs", Modifier.testTag("needs"), mode = OrbMode.Still, needsYou = true)
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+        val calm = composeTestRule.onNodeWithTag("calm").captureToImage().toPixelMap()
+        val needs = composeTestRule.onNodeWithTag("needs").captureToImage().toPixelMap()
+        val c = calm[calm.width / 2, calm.height / 2]
+        assertTrue("calm core is white, was $c", c.red > 0.9f && c.green > 0.9f && c.blue > 0.9f)
+        val n = needs[needs.width / 2, needs.height / 2]
+        assertTrue("needs-you core is red, was $n", n.red > 0.9f && n.green < 0.4f && n.blue < 0.4f)
+        // The ring is never red: the corner-adjacent ring dot keeps its grey.
+        val ringX = (calm.width * 1.5f / 7f).toInt()
+        val ringY = (calm.height * 0.5f / 7f).toInt()
+        assertEquals(calm[ringX, ringY], needs[ringX, ringY])
+    }
+
     @Test
     fun orbExposesItsLabel() {
         composeTestRule.setContent {

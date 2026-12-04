@@ -149,6 +149,8 @@ dependencies {
     implementation(project(":services:widgets"))
     implementation(project(":services:favorites"))
     implementation(project(":agentdroid:glass"))
+    implementation(project(":agentdroid:home"))
+    implementation(project(":agentdroid:data"))
 
     testImplementation(libs.bundles.compose.tests)
     debugImplementation(libs.androidx.compose.ui.test.manifest)

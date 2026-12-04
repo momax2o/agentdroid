@@ -96,6 +96,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -699,6 +700,9 @@ internal class LauncherScaffoldState(
     }
 
     suspend fun onHomeButtonPress() {
+        // Agentdroid: on Home, the home component may use the press itself
+        // (the pager scrolls back to the Home page).
+        if (!isSettledOnSecondaryPage && currentProgress == 0f && config.homeComponent.onHomeButtonOnHome()) return
         performTapGesture(Gesture.HomeButton)
 
     }
@@ -1343,7 +1347,8 @@ internal fun LauncherScaffold(
                 config.homeComponent.Component(
                     Modifier
                         .fillMaxSize()
-                        .pointerInput(
+                        .homeTapGestures(
+                            config.homeComponent,
                             wallpaperManager,
                             config.doubleTap,
                             config.longPress,
@@ -1703,6 +1708,18 @@ internal fun secondaryPageComponentInsets(
 /** 1 until 95% of the progress, then down to 0: the upstream corner flattening. */
 private fun sheetCornerFactor(progress: Float): Float =
     if (progress < 0.95f) 1f else 1f - ((progress - 0.95f) * 20f).coerceIn(0f, 1f)
+
+/**
+ * Agentdroid (F7): the scaffold's own tap detector on the home component, unless
+ * the component handles taps itself ([ScaffoldComponent.handlesTapGestures]).
+ * That detector consumes every down, so a detector inside the component would
+ * never see a long press or a double tap.
+ */
+internal fun Modifier.homeTapGestures(
+    component: ScaffoldComponent,
+    vararg keys: Any?,
+    detector: suspend PointerInputScope.() -> Unit,
+): Modifier = if (component.handlesTapGestures) this else this.pointerInput(*keys, block = detector)
 
 private fun Modifier.homePageAnimation(
     state: LauncherScaffoldState,

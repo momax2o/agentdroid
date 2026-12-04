@@ -12,7 +12,6 @@ import de.mm20.launcher2.ui.settings.about.AboutSettingsRoute
 import de.mm20.launcher2.ui.settings.appearance.AppearanceSettingsRoute
 import de.mm20.launcher2.ui.settings.backup.BackupSettingsRoute
 import de.mm20.launcher2.ui.settings.debug.DebugSettingsRoute
-import de.mm20.launcher2.ui.settings.gestures.GesturesSettingsRoute
 import de.mm20.launcher2.ui.settings.homescreen.HomescreenSettingsRoute
 import de.mm20.launcher2.ui.settings.icons.IconsSettingsRoute
 import de.mm20.launcher2.ui.settings.integrations.IntegrationsSettingsRoute
@@ -64,14 +63,7 @@ fun MainSettingsScreen() {
                         backStack.add(SearchSettingsRoute)
                     }
                 )
-                Preference(
-                    icon = R.drawable.gesture_24px,
-                    title = stringResource(id = R.string.preference_screen_gestures),
-                    summary = stringResource(id = R.string.preference_screen_gestures_summary),
-                    onClick = {
-                        backStack.add(GesturesSettingsRoute)
-                    }
-                )
+                // Agentdroid (R4): Home's gestures are fixed, so there is no Gestures screen.
                 Preference(
                     icon = R.drawable.power_24px,
                     title = stringResource(id = R.string.preference_screen_integrations),

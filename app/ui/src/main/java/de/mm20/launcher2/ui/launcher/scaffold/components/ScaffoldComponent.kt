@@ -56,6 +56,21 @@ internal abstract class ScaffoldComponent {
 
     open val reverseScrolling: Boolean = false
 
+    /**
+     * Agentdroid (F7): if true, the scaffold does not wrap this component (as the
+     * home component) in its own tap detector. The component then handles double
+     * tap, long press and the wallpaper tap itself.
+     */
+    open val handlesTapGestures: Boolean = false
+
+    /**
+     * Agentdroid: called when the home button is pressed while this component is
+     * the home component and the scaffold is settled on it. Return true if the
+     * press was used (for example to scroll back to the Home page); the scaffold
+     * then does nothing else.
+     */
+    open suspend fun onHomeButtonOnHome(): Boolean = false
+
     @Composable
     abstract fun Component(
         modifier: Modifier,

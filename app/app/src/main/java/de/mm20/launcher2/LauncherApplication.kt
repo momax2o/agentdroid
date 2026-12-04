@@ -5,6 +5,7 @@ import com.mohabfawzy.agentdroid.core.AgentdroidStorage
 import com.mohabfawzy.agentdroid.safemode.CrashLoopGuard
 import com.mohabfawzy.agentdroid.safemode.CrashRecorder
 import com.mohabfawzy.agentdroid.core.SafeMode
+import com.mohabfawzy.agentdroid.ui.home.agentdroidHomeModule
 import java.io.File
 import coil.ImageLoader
 import coil.ImageLoaderFactory
@@ -112,6 +113,7 @@ class LauncherApplication : Application(), CoroutineScope, ImageLoaderFactory {
                     devicePoseModule,
                     profilesModule,
                     i18nDataModule,
+                    agentdroidHomeModule,
                 )
             )
         }

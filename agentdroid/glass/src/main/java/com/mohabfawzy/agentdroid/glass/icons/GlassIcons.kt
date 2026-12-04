@@ -53,7 +53,16 @@ object GlassIcons {
     @DrawableRes val Backup = R.drawable.glass_ic_backup
     @DrawableRes val Gesture = R.drawable.glass_ic_gesture
 
-    /** Every icon, keyed by its original sprite id. */
+    // Plan 3 (F15): four icons the sprite lacks, drawn in its own stroke style.
+    @DrawableRes val More = R.drawable.glass_ic_more
+    @DrawableRes val Close = R.drawable.glass_ic_close
+    @DrawableRes val Plus = R.drawable.glass_ic_plus
+    @DrawableRes val Minus = R.drawable.glass_ic_minus
+
+    /** Send has no icon of its own: it is the sprite's Arrow. */
+    @DrawableRes val Send = Arrow
+
+    /** Every mockup sprite icon, keyed by its original sprite id. */
     val all: Map<String, Int> = linkedMapOf(
         "i-phone" to Phone,
         "i-msg" to Msg,
@@ -97,5 +106,13 @@ object GlassIcons {
         "i-palette" to Palette,
         "i-backup" to Backup,
         "i-gesture" to Gesture,
+    )
+
+    /** The icons added beside the sprite (F15), keyed by name. */
+    val added: Map<String, Int> = linkedMapOf(
+        "more" to More,
+        "close" to Close,
+        "plus" to Plus,
+        "minus" to Minus,
     )
 }

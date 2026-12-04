@@ -68,6 +68,8 @@ fun SearchColumn(
     reverse: Boolean = false,
     userScrollEnabled: Boolean = true,
     onHideKeyboard: () -> Unit = {},
+    // Agentdroid: true when this column is the app drawer. Plan 3 Task 9 gives it behaviour.
+    @Suppress("UNUSED_PARAMETER") drawerLayout: Boolean = false,
 ) {
 
     val columns = LocalGridSettings.current.columnCount

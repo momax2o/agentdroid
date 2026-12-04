@@ -56,10 +56,38 @@ class GlassIconsTest {
         assertEquals("every id maps to its own drawable", 42, GlassIcons.all.values.toSet().size)
     }
 
+    /**
+     * Plan 3 F15: the four icons the mockup sprite lacks (More, Close, Plus, Minus)
+     * are drawn in the sprite's own stroke style and sit beside [GlassIcons.all],
+     * which stays the 42 mockup icons. Send has no icon of its own: it is Arrow.
+     */
+    @Test
+    fun addedIconsExistAndAreDistinct() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        assertEquals(
+            mapOf(
+                "more" to GlassIcons.More,
+                "close" to GlassIcons.Close,
+                "plus" to GlassIcons.Plus,
+                "minus" to GlassIcons.Minus,
+            ),
+            GlassIcons.added,
+        )
+        for ((id, res) in GlassIcons.added) {
+            assertNotNull(
+                "$id must resolve to a drawable",
+                ResourcesCompat.getDrawable(context.resources, res, null),
+            )
+        }
+        val every = GlassIcons.all.values + GlassIcons.added.values
+        assertEquals("no added icon reuses a sprite drawable", 46, every.toSet().size)
+        assertEquals("Send is the sprite's Arrow", GlassIcons.Arrow, GlassIcons.Send)
+    }
+
     @Test
     fun everyIconIsA24dpStrokeIcon() {
         val files = iconFiles()
-        assertEquals(42, files.size)
+        assertEquals(GlassIcons.all.size + GlassIcons.added.size, files.size)
         for (file in files) {
             val root = parse(file)
             assertEquals(file.name, "24dp", root.getAttribute("android:width"))

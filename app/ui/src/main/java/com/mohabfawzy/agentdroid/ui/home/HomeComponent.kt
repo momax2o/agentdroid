@@ -1,0 +1,299 @@
+package com.mohabfawzy.agentdroid.ui.home
+
+import android.app.WallpaperManager
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.mohabfawzy.agentdroid.data.PageKind
+import com.mohabfawzy.agentdroid.home.layout.DockLayout
+import com.mohabfawzy.agentdroid.home.seams.OrbController
+import com.mohabfawzy.agentdroid.home.undo.UndoQueue
+import de.mm20.launcher2.globalactions.GlobalActionsService
+import de.mm20.launcher2.permissions.PermissionGroup
+import de.mm20.launcher2.permissions.PermissionsManager
+import de.mm20.launcher2.preferences.GestureAction
+import de.mm20.launcher2.ui.launcher.scaffold.Gesture
+import de.mm20.launcher2.ui.launcher.scaffold.LauncherScaffoldState
+import de.mm20.launcher2.ui.launcher.scaffold.components.ScaffoldComponent
+import de.mm20.launcher2.ui.launcher.search.SearchVM
+import de.mm20.launcher2.ui.launcher.sheets.LauncherBottomSheetManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.inject
+
+/**
+ * The new Home as the scaffold's home component: the pager (Agents, Today,
+ * Your apps, Artifacts), the bottom chrome with the dock and orb, and Home's
+ * own gestures.
+ *
+ * - F6: no search bar and no scaffold background on Home; IME insets pass
+ *   through for the Agents Tell bar.
+ * - F7: Home handles its own taps (long press, double tap, the wallpaper tap),
+ *   so the scaffold leaves out its tap detector.
+ * - Scroll edges come from the settled page; a finger on the dock counts as
+ *   "at the bottom", so swipe up from the dock always opens the drawer.
+ */
+internal class HomeComponent : ScaffoldComponent(), KoinComponent {
+
+    private val globalActions: GlobalActionsService by inject()
+    private val permissions: PermissionsManager by inject()
+    private val orb: OrbController by inject()
+
+    override val drawBackground: Boolean = false
+    override val showSearchBar: Boolean = false
+    override val hasIme: Boolean = true
+    override val handlesTapGestures: Boolean = true
+
+    private val todayScroll = ScrollState(0)
+    private val agentsListState = LazyListState()
+
+    private var settledKind: PageKind? by mutableStateOf(null)
+    private var dockPointerDown by mutableStateOf(false)
+    private var resumed by mutableStateOf(false)
+
+    override val isAtTop: State<Boolean?> = derivedStateOf {
+        when (settledKind) {
+            PageKind.Today -> !todayScroll.canScrollBackward
+            PageKind.Agents -> !agentsListState.canScrollBackward
+            else -> true
+        }
+    }
+
+    override val isAtBottom: State<Boolean?> = derivedStateOf {
+        dockPointerDown || when (settledKind) {
+            PageKind.Today -> !todayScroll.canScrollForward
+            PageKind.Agents -> !agentsListState.canScrollForward
+            else -> true
+        }
+    }
+
+    /** One undo queue per Home. Task 2b wires canCommit (resumed and unlocked). */
+    private val undoQueue = UndoQueue(now = System::currentTimeMillis)
+
+    // Set while Home is composed, for the home button and the menu actions,
+    // which are called from outside the composition.
+    private var pager: HomePagerController? = null
+    private var homeIndex = 0
+    private var editMode: EditModeController? = null
+    private var scaffoldState: LauncherScaffoldState? = null
+    private var scope: CoroutineScope? = null
+
+    override suspend fun onHomeButtonOnHome(): Boolean {
+        val controller = pager ?: return false
+        val state = controller.pagerState
+        if (state.currentPage == homeIndex && state.currentPageOffsetFraction == 0f) return false
+        controller.goHome(homeIndex)
+        return true
+    }
+
+    /**
+     * R6's tap alternatives for the search bar menu (F8). "Edit home" closes the
+     * drawer first; lock and notifications go through [GlobalActionsService],
+     * lock only with the accessibility permission (else the scaffold's
+     * explanation sheet).
+     */
+    fun menuActions(bottomSheetManager: LauncherBottomSheetManager): HomeMenuActions = object : HomeMenuActions {
+        override fun editHome() {
+            val scope = scope ?: return
+            scope.launch {
+                scaffoldState?.navigateBack()
+                editMode?.enter()
+            }
+        }
+
+        override fun openNotifications() {
+            globalActions.openNotificationDrawer()
+        }
+
+        override fun lockScreen() {
+            if (permissions.checkPermissionOnce(PermissionGroup.Accessibility)) {
+                globalActions.lockScreen()
+            } else {
+                bottomSheetManager.showFailedGestureSheet(Gesture.DoubleTap, GestureAction.ScreenLock)
+            }
+        }
+    }
+
+    @Composable
+    override fun Component(modifier: Modifier, insets: PaddingValues, state: LauncherScaffoldState) {
+        val vm: HomeVM = viewModel()
+        val searchVM: SearchVM = viewModel()
+        val ui = vm.uiState.collectAsState().value
+        if (ui == null) {
+            Box(modifier)
+            return
+        }
+
+        val context = LocalContext.current
+        val view = LocalView.current
+        val lifecycleOwner = LocalLifecycleOwner.current
+        val scope = rememberCoroutineScope()
+        val currentState by rememberUpdatedState(state)
+        val currentUi by rememberUpdatedState(ui)
+
+        val controller = rememberHomePagerController(ui.homeIndex) { currentUi.pages.size }
+        val edit = remember {
+            EditModeController(
+                scope = scope,
+                lock = { currentState.lock(hideSearchBar = true) },
+                unlock = { currentState.unlock() },
+            )
+        }
+        val actions = remember(controller) {
+            HomeActionsImpl(scope, state, searchVM, controller) { currentUi.pages }
+        }
+        SideEffect {
+            pager = controller
+            homeIndex = ui.homeIndex
+            editMode = edit
+            scaffoldState = state
+            this@HomeComponent.scope = scope
+        }
+
+        var breathKey by remember { mutableIntStateOf(0) }
+        DisposableEffect(lifecycleOwner) {
+            val observer = LifecycleEventObserver { _, event ->
+                when (event) {
+                    Lifecycle.Event.ON_RESUME -> {
+                        resumed = true
+                        breathKey++
+                    }
+                    Lifecycle.Event.ON_PAUSE -> resumed = false
+                    else -> Unit
+                }
+            }
+            lifecycleOwner.lifecycle.addObserver(observer)
+            onDispose {
+                lifecycleOwner.lifecycle.removeObserver(observer)
+                resumed = false
+            }
+        }
+        LaunchedEffect(controller) {
+            snapshotFlow { controller.pagerState.settledPage }.collect { page ->
+                settledKind = currentUi.pages.getOrNull(page)?.ref?.kind
+                if (page == currentUi.homeIndex) breathKey++
+            }
+        }
+        LaunchedEffect(vm) {
+            snapshotFlow { resumed && (settledKind == PageKind.Agents || settledKind == PageKind.Today) }
+                .distinctUntilChanged()
+                .collect { vm.setPageVisibility(it) }
+        }
+
+        val wallpaperManager = remember(context) { WallpaperManager.getInstance(context) }
+        val wallpaperTap: (Offset) -> Unit = { offset ->
+            wallpaperManager.sendWallpaperCommand(
+                view.windowToken,
+                WallpaperManager.COMMAND_TAP,
+                offset.x.toInt(),
+                offset.y.toInt(),
+                0,
+                null,
+            )
+        }
+
+        val pending by undoQueue.current.collectAsState()
+        val undoTimeout = remember(context) { homeUndoTimeoutMillis(context) }
+        val orbMode by orb.mode.collectAsState()
+        val orbDescription = stringResource(orb.contentDescription)
+
+        val dockActions = remember(actions, edit) {
+            HomeDockActions(
+                onOpenDrawer = { scope.launch { currentState.onSearchBarTap() } },
+                onNotifications = { globalActions.openNotificationDrawer() },
+                onLock = { scope.launch { currentState.onDoubleTap() } },
+                onEditHome = { edit.enter() },
+                onOrbTap = { orb.onTap(actions) },
+                onOrbHoldStart = { orb.onHoldStart(actions) },
+                onOrbHoldEnd = { cancelled -> orb.onHoldEnd(cancelled) },
+            )
+        }
+
+        CompositionLocalProvider(
+            LocalHomeVM provides vm,
+            LocalEditMode provides edit,
+            LocalUndoQueue provides undoQueue,
+            LocalHiddenKeys provides (pending?.hiddenKeys ?: emptySet()),
+            LocalUndoTimeoutMillis provides undoTimeout,
+        ) {
+            HomeShell(
+                pages = ui.pages,
+                controller = controller,
+                insets = insets,
+                onOpenDrawer = dockActions.onOpenDrawer,
+                modifier = modifier,
+                pagerHost = { pager -> EditModeHost(edit) { pager() } },
+                pageContent = { page, padding ->
+                    val pageModifier = Modifier
+                        .fillMaxSize()
+                        .homeEmptySpaceGestures(
+                            isEmptyAt = { true },
+                            onLongPress = edit::enter,
+                            onDoubleTap = { scope.launch { currentState.onDoubleTap() } },
+                            onTap = wallpaperTap,
+                        )
+                        .padding(padding)
+                    when (page.ref.kind) {
+                        PageKind.Today -> TodayPage(todayScroll, edit.active, pageModifier)
+                        PageKind.Apps -> AppsGridPage(page.ref.appsIndex, ui.resolved, edit.active, pageModifier)
+                        PageKind.Agents -> AgentsPageHost(agentsListState, pageModifier)
+                        PageKind.Artifacts -> ArtifactsPageHost(
+                            pageVisible = resumed && settledKind == PageKind.Artifacts,
+                            modifier = pageModifier,
+                        )
+                    }
+                },
+                dock = {
+                    HomeDock(
+                        cells = DockLayout.arrange(ui.dockSize, ui.aiEnabled),
+                        orbMode = orbMode,
+                        orbDescription = orbDescription,
+                        needsYou = ui.waitingCount > 0,
+                        breathKey = breathKey,
+                        actions = dockActions,
+                        onPointerDownChange = { dockPointerDown = it },
+                        slot = { position ->
+                            DockSlot(
+                                item = ui.resolved.dock[position],
+                                editMode = edit.active,
+                                // Task 6 opens the Replace sheet here.
+                                onChooseEmpty = {},
+                            )
+                        },
+                    )
+                },
+                // Task 6 adds its sheet hosts; Task 2b the Undo host; Plan 4 the AI overlay.
+            )
+        }
+    }
+}

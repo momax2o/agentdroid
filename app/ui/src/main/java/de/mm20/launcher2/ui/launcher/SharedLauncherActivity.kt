@@ -37,36 +37,26 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.flowWithLifecycle
 import com.mohabfawzy.agentdroid.safemode.SafeModeActivity
+import com.mohabfawzy.agentdroid.ui.home.HomeComponent
+import com.mohabfawzy.agentdroid.ui.home.LocalHomeMenuActions
 import de.mm20.launcher2.ktx.isAtLeastApiLevel
-import de.mm20.launcher2.preferences.GestureAction
 import de.mm20.launcher2.preferences.SearchBarColors
 import de.mm20.launcher2.preferences.SearchBarStyle
 import de.mm20.launcher2.preferences.SystemBarColors
-import de.mm20.launcher2.preferences.WidgetScreenTarget
-import de.mm20.launcher2.search.SavableSearchable
 import de.mm20.launcher2.ui.base.BaseActivity
 import de.mm20.launcher2.ui.base.ProvideCompositionLocals
 import de.mm20.launcher2.ui.component.NavBarEffects
 import de.mm20.launcher2.ui.ktx.animateTo
-import de.mm20.launcher2.ui.launcher.scaffold.Gesture
 import de.mm20.launcher2.ui.launcher.scaffold.LauncherScaffold
 import de.mm20.launcher2.ui.launcher.scaffold.ScaffoldAnimation
 import de.mm20.launcher2.ui.launcher.scaffold.ScaffoldConfiguration
 import de.mm20.launcher2.ui.launcher.scaffold.ScaffoldGesture
 import de.mm20.launcher2.ui.launcher.scaffold.SearchBarPosition
-import de.mm20.launcher2.ui.launcher.scaffold.components.ClockAndWidgetsHomeComponent
-import de.mm20.launcher2.ui.launcher.scaffold.components.ClockHomeComponent
 import de.mm20.launcher2.ui.launcher.scaffold.components.DismissComponent
-import de.mm20.launcher2.ui.launcher.scaffold.components.LaunchComponent
-import de.mm20.launcher2.ui.launcher.scaffold.components.LauncherSettingsComponent
 import de.mm20.launcher2.ui.launcher.scaffold.components.NotificationsComponent
-import de.mm20.launcher2.ui.launcher.scaffold.components.PowerMenuComponent
-import de.mm20.launcher2.ui.launcher.scaffold.components.QuickSettingsComponent
-import de.mm20.launcher2.ui.launcher.scaffold.components.RecentsComponent
 import de.mm20.launcher2.ui.launcher.scaffold.components.ScreenOffComponent
 import de.mm20.launcher2.ui.launcher.scaffold.components.SearchComponent
 import de.mm20.launcher2.ui.launcher.scaffold.components.SecretComponent
-import de.mm20.launcher2.ui.launcher.scaffold.components.WidgetsComponent
 import de.mm20.launcher2.ui.launcher.sheets.LauncherBottomSheetManager
 import de.mm20.launcher2.ui.launcher.sheets.LauncherBottomSheets
 import de.mm20.launcher2.ui.launcher.sheets.LocalBottomSheetManager
@@ -233,6 +223,17 @@ abstract class SharedLauncherActivity(
                                 NavBarEffects(modifier = Modifier.fillMaxSize())
                             }
 
+                            // Agentdroid: the new Home, hoisted so its state outlives config changes.
+                            val homeComponent = remember { HomeComponent() }
+                            // Agentdroid (F8): R6's tap alternatives, in launcher mode only.
+                            val homeMenuActions = remember(mode, homeComponent) {
+                                if (mode == LauncherActivityMode.Launcher) {
+                                    homeComponent.menuActions(bottomSheetManager)
+                                } else {
+                                    null
+                                }
+                            }
+
                             val config = remember(
                                 mode,
                                 reverseSearchResults,
@@ -276,127 +277,38 @@ abstract class SharedLauncherActivity(
                                         backgroundColor = backgroundColor,
                                     )
                                 } else {
+                                    // Agentdroid: the drawer is the search page, top to bottom.
                                     val searchComponent = SearchComponent(
-                                        reverse = reverseSearchResults,
+                                        reverse = false,
                                         openKeyboard = searchBarAutofocus,
+                                        drawerLayout = true,
                                     )
 
-                                    fun getScaffoldGesture(
-                                        action: GestureAction?,
-                                        searchable: SavableSearchable?,
-                                        gesture: Gesture
-                                    ): ScaffoldGesture? {
-                                        return when (action) {
-                                            is GestureAction.Search -> ScaffoldGesture(
-                                                component = searchComponent,
-                                                animation = when (gesture) {
-                                                    Gesture.SwipeDown -> ScaffoldAnimation.Rubberband
-                                                    Gesture.LongPress -> ScaffoldAnimation.ZoomIn
-                                                    Gesture.DoubleTap -> ScaffoldAnimation.ZoomIn
-                                                    else -> ScaffoldAnimation.Push
-                                                },
-                                            )
-
-                                            is GestureAction.Widgets ->
-                                                if (widgetsOnHomeScreen == true && action.target == WidgetScreenTarget.Default) {
-                                                    null
-                                                } else {
-                                                    ScaffoldGesture(
-                                                        component = WidgetsComponent.forTarget(
-                                                            action.target
-                                                        ),
-                                                        animation = if (gesture.orientation == null) ScaffoldAnimation.ZoomIn else ScaffoldAnimation.Push,
-                                                    )
-                                                }
-
-                                            is GestureAction.Notifications -> ScaffoldGesture(
-                                                component = NotificationsComponent,
-                                                animation = if (gesture.orientation == null) ScaffoldAnimation.ZoomIn else ScaffoldAnimation.Push,
-                                            )
-
-                                            is GestureAction.QuickSettings -> ScaffoldGesture(
-                                                component = QuickSettingsComponent,
-                                                animation = if (gesture.orientation == null) ScaffoldAnimation.ZoomIn else ScaffoldAnimation.Push,
-                                            )
-
-                                            is GestureAction.Recents -> ScaffoldGesture(
-                                                component = RecentsComponent,
-                                                animation = if (gesture.orientation == null) ScaffoldAnimation.ZoomIn else ScaffoldAnimation.Push,
-                                            )
-
-                                            is GestureAction.PowerMenu -> ScaffoldGesture(
-                                                component = PowerMenuComponent,
-                                                animation = if (gesture.orientation == null) ScaffoldAnimation.ZoomIn else ScaffoldAnimation.Push,
-                                            )
-
-                                            is GestureAction.ScreenLock -> ScaffoldGesture(
-                                                component = ScreenOffComponent,
-                                                animation = if (gesture.orientation == null) ScaffoldAnimation.ZoomIn else ScaffoldAnimation.Push,
-                                            )
-
-                                            is GestureAction.Launch if (searchable != null) -> ScaffoldGesture(
-                                                component = LaunchComponent(
-                                                    this@SharedLauncherActivity,
-                                                    searchable
-                                                ),
-                                                animation = if (gesture.orientation == null) ScaffoldAnimation.ZoomIn else ScaffoldAnimation.Push,
-                                            )
-
-                                            is GestureAction.LauncherSettings -> ScaffoldGesture(
-                                                component = LauncherSettingsComponent(this@SharedLauncherActivity),
-                                                animation = if (gesture.orientation == null) ScaffoldAnimation.ZoomIn else ScaffoldAnimation.Push,
-                                            )
-
-                                            else -> null
-                                        }
-                                    }
-
-                                    val gestures = gestures!!
-
+                                    // Agentdroid (R4): Home's gesture table is fixed. Swipe left
+                                    // and right page Home's own pager; long press (edit mode) and
+                                    // the home button (back to the Home page) are Home's own.
                                     val config = ScaffoldConfiguration(
-                                        homeComponent = if (widgetsOnHomeScreen == true) {
-                                            ClockAndWidgetsHomeComponent
-                                        } else {
-                                            ClockHomeComponent
-                                        },
+                                        homeComponent = homeComponent,
                                         searchComponent = searchComponent,
-                                        swipeUp = getScaffoldGesture(
-                                            gestures.swipeUpAction,
-                                            gestures.swipeUpApp,
-                                            Gesture.SwipeUp,
+                                        swipeUp = ScaffoldGesture(
+                                            component = searchComponent,
+                                            animation = ScaffoldAnimation.Push,
                                         ),
-                                        swipeDown = getScaffoldGesture(
-                                            gestures.swipeDownAction,
-                                            gestures.swipeDownApp,
-                                            Gesture.SwipeDown,
+                                        swipeDown = ScaffoldGesture(
+                                            component = NotificationsComponent,
+                                            animation = ScaffoldAnimation.Push,
                                         ),
-                                        swipeLeft = getScaffoldGesture(
-                                            gestures.swipeLeftAction,
-                                            gestures.swipeLeftApp,
-                                            Gesture.SwipeLeft,
+                                        swipeLeft = null,
+                                        swipeRight = null,
+                                        doubleTap = ScaffoldGesture(
+                                            component = ScreenOffComponent,
+                                            animation = ScaffoldAnimation.ZoomIn,
                                         ),
-                                        swipeRight = getScaffoldGesture(
-                                            gestures.swipeRightAction,
-                                            gestures.swipeRightApp,
-                                            Gesture.SwipeRight,
-                                        ),
-                                        doubleTap = getScaffoldGesture(
-                                            gestures.doubleTapAction,
-                                            gestures.doubleTapApp,
-                                            Gesture.DoubleTap,
-                                        ),
-                                        longPress = getScaffoldGesture(
-                                            gestures.longPressAction,
-                                            gestures.longPressApp,
-                                            Gesture.LongPress,
-                                        ),
-                                        homeButton = getScaffoldGesture(
-                                            gestures.homeButtonAction,
-                                            gestures.homeButtonApp,
-                                            Gesture.HomeButton,
-                                        ),
+                                        longPress = null,
+                                        homeButton = null,
                                         fixedSearchBar = fixedSearchBar,
-                                        searchBarStyle = searchBarStyle,
+                                        // Agentdroid (F6): no search bar on Home; it stays in the drawer.
+                                        searchBarStyle = SearchBarStyle.Hidden,
                                         searchBarPosition = if (bottomSearchBar) SearchBarPosition.Bottom else SearchBarPosition.Top,
                                         darkStatusBarIcons = lightStatus,
                                         darkNavBarIcons = lightNav,
@@ -413,18 +325,20 @@ abstract class SharedLauncherActivity(
                                 }
                             }
 
-                            LauncherScaffold(
-                                config = config,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .graphicsLayer {
-                                        scaleX =
-                                            0.5f + enterTransitionProgress.value * 0.005f
-                                        scaleY =
-                                            0.5f + enterTransitionProgress.value * 0.005f
-                                        alpha = enterTransitionProgress.value * 0.01f
-                                    }
-                            )
+                            CompositionLocalProvider(LocalHomeMenuActions provides homeMenuActions) {
+                                LauncherScaffold(
+                                    config = config,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .graphicsLayer {
+                                            scaleX =
+                                                0.5f + enterTransitionProgress.value * 0.005f
+                                            scaleY =
+                                                0.5f + enterTransitionProgress.value * 0.005f
+                                            alpha = enterTransitionProgress.value * 0.01f
+                                        }
+                                )
+                            }
 
                             SnackbarHost(
                                 snackbarHostState,
