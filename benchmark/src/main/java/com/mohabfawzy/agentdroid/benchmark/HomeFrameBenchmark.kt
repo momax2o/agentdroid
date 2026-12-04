@@ -1,5 +1,6 @@
 package com.mohabfawzy.agentdroid.benchmark
 
+import androidx.benchmark.macro.BaselineProfileMode
 import androidx.benchmark.macro.CompilationMode
 import androidx.benchmark.macro.FrameTimingMetric
 import androidx.benchmark.macro.junit4.MacrobenchmarkRule
@@ -13,8 +14,8 @@ import org.junit.runner.RunWith
  * flings across the middle of Home 20 times (alternating, so the pager is never pushed past an end),
  * opens the drawer, scrolls its list and goes back.
  *
- * Run it on a device that has Agentdroid installed with a baseline profile (`CompilationMode.Partial()`
- * requires one). Task 11 takes the numbers.
+ * Partial compilation uses the baseline profile when the APK has one and runs without it otherwise
+ * (a bare `Partial()` would throw). Task 11 takes the numbers.
  */
 @RunWith(AndroidJUnit4::class)
 class HomeFrameBenchmark {
@@ -25,7 +26,7 @@ class HomeFrameBenchmark {
     fun swipePagesAndOpenDrawer() = rule.measureRepeated(
         packageName = targetPackage,
         metrics = listOf(FrameTimingMetric()),
-        compilationMode = CompilationMode.Partial(),
+        compilationMode = CompilationMode.Partial(baselineProfileMode = BaselineProfileMode.UseIfAvailable),
         iterations = 5,
         startupMode = null,
         setupBlock = { pressHome() },
