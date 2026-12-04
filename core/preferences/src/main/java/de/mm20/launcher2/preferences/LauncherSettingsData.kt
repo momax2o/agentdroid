@@ -11,9 +11,9 @@ import java.util.UUID
 @Serializable
 @ConsistentCopyVisibility
 data class LauncherSettingsData internal constructor(
-    val schemaVersion: Int = 6,
+    val schemaVersion: Int = 7,
 
-    val uiColorScheme: ColorScheme = ColorScheme.System,
+    val uiColorScheme: ColorScheme = ColorScheme.Dark,
     @Serializable(with = UUIDSerializer::class)
     val uiColorsId: UUID = UUID(0L, 0L),
     @Serializable(with = UUIDSerializer::class)
@@ -29,7 +29,7 @@ data class LauncherSettingsData internal constructor(
     val uiOrientation: ScreenOrientation = ScreenOrientation.Auto,
 
     val wallpaperDim: Boolean = false,
-    val wallpaperBlur: Boolean = true,
+    val wallpaperBlur: Boolean = false,
     val wallpaperBlurRadius: Int = 32,
 
     val mediaAllowList: Set<String> = emptySet(),
@@ -112,11 +112,11 @@ data class LauncherSettingsData internal constructor(
     val gridList: Boolean = false,
     val gridListIcons: Boolean = true,
 
-    val searchBarStyle: SearchBarStyle = SearchBarStyle.Transparent,
+    val searchBarStyle: SearchBarStyle = SearchBarStyle.Solid,
     val searchBarColors: SearchBarColors = SearchBarColors.Auto,
     val searchBarKeyboard: Boolean = true,
     val searchLaunchOnEnter: Boolean = true,
-    val searchBarBottom: Boolean = false,
+    val searchBarBottom: Boolean = true,
     val searchBarFixed: Boolean = false,
 
     val searchResultsReversed: Boolean = false,
@@ -126,10 +126,10 @@ data class LauncherSettingsData internal constructor(
 
     val hiddenItemsShowButton: Boolean = false,
 
-    val iconsShape: IconShape = IconShape.PlatformDefault,
+    val iconsShape: IconShape = IconShape.RoundedSquare,
     val iconsAdaptify: Boolean = false,
-    val iconsThemed: Boolean = false,
-    val iconsForceThemed: Boolean = false,
+    val iconsThemed: Boolean = true,
+    val iconsForceThemed: Boolean = true,
     val iconsPack: String? = null,
     @Deprecated("Use iconsThemed instead")
     val iconsPackThemed: Boolean = false,

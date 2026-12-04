@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalDensity
@@ -24,9 +25,38 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.mohabfawzy.agentdroid.glass.theme.GlassColors
+import com.mohabfawzy.agentdroid.glass.theme.GlassTheme
 import de.mm20.launcher2.badges.Badge
 import de.mm20.launcher2.badges.BadgeIcon
 import kotlin.math.roundToInt
+
+/** The neutral badge container: a grey tile, never a signal. */
+private val NeutralBadgeContainer = Color(0xFF2A2A2B)
+
+/**
+ * True when the badge shows a count or is a plain dot: those mean "this needs
+ * you" and are red. An icon badge or a progress ring (a download, say) does
+ * not need the owner, so it stays neutral grey. A count wins over a progress
+ * ring, because the count is what gets drawn as text.
+ */
+internal fun Badge.hasNumberOrIsDot(): Boolean {
+    if (icon != null) return false
+    val n = number
+    if (n != null && n > 0) return true
+    return progress == null
+}
+
+/**
+ * (container, content) colours for a badge. Number or dot: [GlassColors.needsYou]
+ * on [GlassColors.onNeedsYou]. Icon or progress: #2A2A2B with [GlassColors.textPrimary].
+ */
+internal fun badgeColors(hasNumberOrIsDot: Boolean, colors: GlassColors): Pair<Color, Color> =
+    if (hasNumberOrIsDot) {
+        colors.needsYou to colors.onNeedsYou
+    } else {
+        NeutralBadgeContainer to colors.textPrimary
+    }
 
 @Composable
 fun Badge(
@@ -34,10 +64,11 @@ fun Badge(
     modifier: Modifier = Modifier,
     size: Dp = 16.dp
 ) {
+    val (containerColor, contentColor) = badgeColors(badge.hasNumberOrIsDot(), GlassTheme.colors)
     Surface(
         tonalElevation = 1.dp,
         modifier = modifier.size(size),
-        color = MaterialTheme.colorScheme.secondary,
+        color = containerColor,
         shape = CircleShape
     ) {
         Box(
@@ -50,7 +81,7 @@ fun Badge(
                     modifier = Modifier.fillMaxSize(0.8f),
                     progress = { progress },
                     strokeWidth = size / 16,
-                    color = MaterialTheme.colorScheme.onSecondary
+                    color = contentColor
                 )
             }
             val badgeIcon = badge.icon
@@ -63,7 +94,7 @@ fun Badge(
                         .padding(size / 8),
                     painter = painterResource(badgeIcon.iconRes),
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSecondary,
+                    tint = contentColor,
                 )
             } else if (badgeIcon is BadgeIcon.Drawable) {
                 Canvas(
@@ -84,7 +115,7 @@ fun Badge(
             } else if (number != null && number > 0 && number < 100) {
                 Text(
                     NumberFormat.getInstance(Locale.current.platformLocale).format(number),
-                    color = MaterialTheme.colorScheme.onSecondary,
+                    color = contentColor,
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontSize = with(LocalDensity.current) {
                             size.toSp() * 0.6f

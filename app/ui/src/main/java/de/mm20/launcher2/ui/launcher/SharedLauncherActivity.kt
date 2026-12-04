@@ -404,7 +404,7 @@ abstract class SharedLauncherActivity(
                                         showStatusBar = !hideStatus,
                                         showNavBar = !hideNav,
                                         darkSearchBar = darkSearchBar,
-                                        wallpaperBlurRadius = if (wallpaperBlur) wallpaperBlurRadius.dp else 0.dp,
+                                        wallpaperBlurRadius = 0.dp, // Agentdroid: Glass never blurs (R1).
                                     )
 
                                     if (config.isUseless()) config.copy(

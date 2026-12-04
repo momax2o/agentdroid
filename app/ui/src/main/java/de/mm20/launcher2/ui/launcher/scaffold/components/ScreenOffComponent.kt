@@ -11,12 +11,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import de.mm20.launcher2.globalactions.GlobalActionsService
 import de.mm20.launcher2.permissions.PermissionGroup
@@ -75,7 +73,6 @@ internal object ScreenOffComponent : ScaffoldComponent(), KoinComponent {
     ): Modifier {
         return Modifier
             .scale(1f - (state.currentProgress * 0.1f))
-            .blur(12.dp * state.currentProgress)
             .alpha(1f - (state.currentProgress * 0.1f))
     }
 
@@ -90,7 +87,6 @@ internal object ScreenOffComponent : ScaffoldComponent(), KoinComponent {
                 drawRect(Color.Black, alpha = state.currentProgress)
             }
             .scale(1f - (state.currentProgress * 0.1f))
-            .blur(12.dp * state.currentProgress)
             .alpha(1f - (state.currentProgress * 0.1f)) then defaultModifier
     }
 

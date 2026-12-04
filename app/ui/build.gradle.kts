@@ -64,6 +64,12 @@ android {
         abortOnError = false
     }
     namespace = "de.mm20.launcher2.ui"
+
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
 }
 
 
@@ -85,8 +91,6 @@ dependencies {
 
     implementation(libs.markdown)
 
-    implementation(libs.haze.core)
-    implementation(libs.haze.blur)
 
     implementation(libs.androidx.core)
     implementation(libs.androidx.activitycompose)
@@ -144,4 +148,8 @@ dependencies {
     implementation(project(":services:global-actions"))
     implementation(project(":services:widgets"))
     implementation(project(":services:favorites"))
+    implementation(project(":agentdroid:glass"))
+
+    testImplementation(libs.bundles.compose.tests)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

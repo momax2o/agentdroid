@@ -112,7 +112,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import de.mm20.launcher2.ktx.isAtLeastApiLevel
 import de.mm20.launcher2.preferences.SearchBarStyle
 import de.mm20.launcher2.searchactions.actions.SearchAction
 import de.mm20.launcher2.ui.R
@@ -120,7 +119,6 @@ import de.mm20.launcher2.ui.animation.FixedDurationScale
 import de.mm20.launcher2.ui.component.SearchBarLevel
 import de.mm20.launcher2.ui.ktx.toPixels
 import de.mm20.launcher2.ui.launcher.SharedLauncherActivity
-import de.mm20.launcher2.ui.launcher.helper.WallpaperBlur
 import de.mm20.launcher2.ui.launcher.scaffold.animation.Offset3D
 import de.mm20.launcher2.ui.launcher.scaffold.animation.PushScaffoldAnimationController
 import de.mm20.launcher2.ui.launcher.scaffold.animation.RubberbandScaffoldAnimationController
@@ -132,11 +130,7 @@ import de.mm20.launcher2.ui.launcher.search.SearchVM
 import de.mm20.launcher2.ui.launcher.search.filters.KeyboardFilterBar
 import de.mm20.launcher2.ui.launcher.searchbar.LauncherSearchBar
 import de.mm20.launcher2.ui.theme.transparency.transparency
-import dev.chrisbanes.haze.HazeInput
-import dev.chrisbanes.haze.blur.HazeBlurStyle
-import dev.chrisbanes.haze.blur.hazeBlur
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
+import com.mohabfawzy.agentdroid.glass.theme.GlassTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
@@ -193,9 +187,10 @@ internal data class ScaffoldConfiguration(
      */
     val backgroundColor: Color,
     /**
-     * Wallpaper blur radius. 0 to disable.
+     * Wallpaper blur radius. 0 to disable. Agentdroid: Glass never blurs (R1),
+     * so this stays 0.
      */
-    val wallpaperBlurRadius: Dp = 32.dp,
+    val wallpaperBlurRadius: Dp = 0.dp,
     /**
      * Show the navigation bar
      */
@@ -1036,8 +1031,6 @@ internal fun LauncherScaffold(
     val filterBarItems by searchVM.filterBarItems.collectAsState(emptyList())
     val launchOnEnter by searchVM.launchOnEnter.collectAsState(false)
 
-    val hazeState = rememberHazeState()
-
     BoxWithConstraints(
         modifier = modifier,
     ) {
@@ -1191,11 +1184,6 @@ internal fun LauncherScaffold(
             }
         }
 
-        if (config.wallpaperBlurRadius > 0.dp) {
-            val maxRadius = config.wallpaperBlurRadius.toPixels()
-            WallpaperBlur { (maxRadius * state.currentProgress).toInt() }
-        }
-
         if (!config.finishOnBack || state.currentProgress > 0) {
             PredictiveBackHandler {
                 try {
@@ -1276,7 +1264,6 @@ internal fun LauncherScaffold(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .hazeSource(hazeState)
                 .nestedScroll(nestedScrollConnection)
                 .draggable2D(
                     state = rememberDraggable2DState {
@@ -1534,16 +1521,7 @@ internal fun LauncherScaffold(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .hazeBlur(
-                        input = HazeInput.Backdrop(hazeState),
-                        style = HazeBlurStyle {
-                            blurEnabled(isAtLeastApiLevel(33))
-                            blurRadius(4.dp)
-                        }
-                    )
-                    .background(
-                        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = MaterialTheme.transparency.background),
-                    )
+                    .background(GlassTheme.colors.sheetBottom)
                     .statusBarsPadding()
             )
         }
@@ -1558,15 +1536,7 @@ internal fun LauncherScaffold(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .hazeBlur(
-                        input = HazeInput.Backdrop(hazeState),
-                        style = HazeBlurStyle {
-                            blurRadius(4.dp)
-                        }
-                    )
-                    .background(
-                        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = MaterialTheme.transparency.background)
-                    )
+                    .background(GlassTheme.colors.sheetBottom)
                     .navigationBarsPadding()
             )
         }
