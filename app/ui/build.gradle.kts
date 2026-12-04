@@ -117,6 +117,7 @@ dependencies {
     implementation(project(":core:ktx"))
     implementation(project(":core:profiles"))
     implementation(project(":core:applock"))
+    implementation(project(":agentdroid:safemode"))
     implementation(project(":services:icons"))
     implementation(project(":services:music"))
     implementation(project(":services:tags"))

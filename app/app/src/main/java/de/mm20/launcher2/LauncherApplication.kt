@@ -1,6 +1,11 @@
 package de.mm20.launcher2
 
 import android.app.Application
+import com.mohabfawzy.agentdroid.core.AgentdroidStorage
+import com.mohabfawzy.agentdroid.safemode.CrashLoopGuard
+import com.mohabfawzy.agentdroid.safemode.CrashRecorder
+import com.mohabfawzy.agentdroid.safemode.SafeMode
+import java.io.File
 import coil.ImageLoader
 import coil.ImageLoaderFactory
 import coil.decode.SvgDecoder
@@ -51,6 +56,21 @@ class LauncherApplication : Application(), CoroutineScope, ImageLoaderFactory {
 
     override fun onCreate() {
         super.onCreate()
+
+        // Crash-loop guard first: it must be armed before anything that can crash.
+        val guard = CrashLoopGuard(File(filesDir, AgentdroidStorage.CRASH_GUARD_FILE))
+        CrashRecorder.install(guard)
+        if (guard.isInSafeMode()) {
+            // Skip the whole Koin graph; SharedLauncherActivity redirects to SafeModeActivity.
+            SafeMode.isActive = true
+            return
+        }
+
+        // Debug-only hook for testing a crash inside startup. BuildConfig.DEBUG is a
+        // compile-time constant, so release builds never read this file.
+        if (BuildConfig.DEBUG && File(filesDir, DEBUG_CRASH_ON_START_FILE).exists()) {
+            throw IllegalStateException("debug crash on start")
+        }
 
         if (BuildConfig.BUILD_TYPE == "debug") initDebugMode()
 
@@ -105,5 +125,9 @@ class LauncherApplication : Application(), CoroutineScope, ImageLoaderFactory {
             .crossfade(true)
             .crossfade(200)
             .build()
+    }
+
+    private companion object {
+        const val DEBUG_CRASH_ON_START_FILE = "debug_crash_on_start"
     }
 }

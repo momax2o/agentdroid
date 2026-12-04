@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="safe_mode_title">Safe mode</string>
+    <string name="safe_mode_explanation">Agentdroid crashed several times in a row, so it started in safe mode. Your apps still open from this list.</string>
+    <string name="safe_mode_restart">Restart normally</string>
+    <string name="safe_mode_stock_launcher">Switch to stock launcher</string>
+    <string name="safe_mode_search">Search apps</string>
+    <string name="safe_mode_no_apps">No apps found</string>
+    <string name="safe_mode_launch_failed">Couldn\'t open %1$s</string>
+    <string name="safe_mode_profile_personal">Personal</string>
+    <string name="safe_mode_profile_work">Work</string>
+    <string name="safe_mode_profile_private">Private</string>
+</resources>

@@ -105,6 +105,7 @@ dependencies {
     implementation(project(":data:appshortcuts"))
     implementation(project(":core:applock"))
     implementation(project(":agentdroid:core"))
+    implementation(project(":agentdroid:safemode"))
     implementation(project(":services:backup"))
     implementation(project(":services:badges"))
     implementation(project(":core:base"))
