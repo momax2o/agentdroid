@@ -1,0 +1,107 @@
+package com.mohabfawzy.agentdroid.ai.api
+
+import com.mohabfawzy.agentdroid.ai.model.AssembledMessage
+import com.mohabfawzy.agentdroid.ai.model.Usage
+import java.util.SortedMap
+import java.util.TreeMap
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+
+/**
+ * Builds the assistant message from decoded stream events. Each block starts as its
+ * `content_block_start` JSON and is then filled in by its deltas; unknown block and
+ * delta types are kept or ignored, never fatal. Call [finish] after [StreamEvent.MessageStop]
+ * (a stream that ended early still finishes, with whatever arrived).
+ */
+class MessageAssembler {
+    private class Block(val start: JsonObject) {
+        var text: StringBuilder? = null
+        var thinking: StringBuilder? = null
+        var signature: StringBuilder? = null
+        var partialJson: StringBuilder? = null
+        var done: JsonObject? = null
+    }
+
+    var model: String? = null
+        private set
+
+    private var inputUsage = Usage()
+    private var outputTokens = 0L
+    private var stopReason: String? = null
+    private val blocks: SortedMap<Int, Block> = TreeMap()
+    private val broken = linkedSetOf<String>()
+
+    /** Returns the text appended by a `text_delta`, else null. */
+    fun accept(e: StreamEvent): String? {
+        when (e) {
+            is StreamEvent.MessageStart -> {
+                model = e.model
+                inputUsage = e.usage
+            }
+            is StreamEvent.BlockStart -> blocks[e.index] = Block(e.block)
+            is StreamEvent.BlockDelta -> return applyDelta(blocks[e.index] ?: return null, e.delta)
+            is StreamEvent.BlockStop -> blocks[e.index]?.let(::seal)
+            is StreamEvent.MessageDelta -> {
+                e.stopReason?.let { stopReason = it }
+                e.outputTokens?.let { outputTokens = it }
+            }
+            StreamEvent.MessageStop, StreamEvent.Ping, is StreamEvent.Error, is StreamEvent.Unknown -> Unit
+        }
+        return null
+    }
+
+    fun finish(): AssembledMessage {
+        blocks.values.forEach(::seal)
+        return AssembledMessage(
+            model = model.orEmpty(),
+            content = blocks.values.map { it.done!! },
+            stopReason = stopReason,
+            usage = inputUsage.copy(output = outputTokens),
+            brokenToolInputs = broken.toSet(),
+        )
+    }
+
+    private fun applyDelta(block: Block, delta: JsonObject): String? {
+        when (delta.string("type")) {
+            "text_delta" -> return delta.string("text")?.also { block.text = (block.text ?: StringBuilder()).append(it) }
+            "thinking_delta" -> delta.string("thinking")?.let { block.thinking = (block.thinking ?: StringBuilder()).append(it) }
+            "signature_delta" -> delta.string("signature")?.let { block.signature = (block.signature ?: StringBuilder()).append(it) }
+            "input_json_delta" -> delta.string("partial_json")?.let {
+                block.partialJson = (block.partialJson ?: StringBuilder()).append(it)
+            }
+            else -> Unit
+        }
+        return null
+    }
+
+    private fun seal(block: Block) {
+        if (block.done != null) return
+        val fields = block.start.toMutableMap()
+        block.text?.let { fields["text"] = JsonPrimitive(block.start.string("text").orEmpty() + it) }
+        block.thinking?.let { fields["thinking"] = JsonPrimitive(block.start.string("thinking").orEmpty() + it) }
+        block.signature?.let { fields["signature"] = JsonPrimitive(it.toString()) }
+        block.partialJson?.let { partial ->
+            val raw = partial.toString().trim()
+            // An empty input (a tool with no arguments) is {}; anything that does not parse is broken.
+            val parsed = if (raw.isEmpty()) JsonObject(emptyMap()) else parseObject(raw)
+            if (parsed == null) {
+                block.start.string("id")?.let(broken::add)
+                fields["input"] = JsonObject(emptyMap())
+            } else {
+                fields["input"] = parsed
+            }
+        }
+        block.done = JsonObject(fields)
+    }
+
+    private fun parseObject(raw: String): JsonObject? = try {
+        Json.parseToJsonElement(raw) as? JsonObject
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun JsonObject.string(key: String): String? =
+        (get(key) as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
+}

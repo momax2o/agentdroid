@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.map
 class AgentdroidPrefs(private val store: DataStore<AgentdroidData>) {
     val settings: Flow<HomeSettings> = store.data.map { it.settings }.distinctUntilChanged()
     val layout: Flow<HomeLayout> = store.data.map { it.layout }.distinctUntilChanged()
+    val ai: Flow<AiSettings> = store.data.map { it.ai }.distinctUntilChanged()
     val aiEnabled: Flow<Boolean> = settings.map { it.aiEnabled }.distinctUntilChanged()
 
     suspend fun updateSettings(transform: (HomeSettings) -> HomeSettings) {
@@ -28,6 +29,10 @@ class AgentdroidPrefs(private val store: DataStore<AgentdroidData>) {
 
     suspend fun updateLayout(transform: (HomeLayout) -> HomeLayout) {
         store.updateData { it.copy(layout = transform(it.layout)) }
+    }
+
+    suspend fun updateAi(transform: (AiSettings) -> AiSettings) {
+        store.updateData { it.copy(ai = transform(it.ai)) }
     }
 
     suspend fun setAiEnabled(enabled: Boolean) {

@@ -31,6 +31,7 @@ include(":agentdroid:core")
 include(":agentdroid:safemode")
 include(":agentdroid:glass")
 include(":agentdroid:data")
+include(":agentdroid:ai")
 include(":agentdroid:home")
 
 include(":data:appshortcuts")

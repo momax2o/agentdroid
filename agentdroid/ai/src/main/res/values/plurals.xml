@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="ai_plan_do">
+        <item quantity="one">Do %1$d thing</item>
+        <item quantity="other">Do %1$d things</item>
+    </plurals>
+</resources>

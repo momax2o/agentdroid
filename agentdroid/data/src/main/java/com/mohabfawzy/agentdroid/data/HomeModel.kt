@@ -84,4 +84,5 @@ data class AgentdroidData(
     val schemaVersion: Int = 1,
     val settings: HomeSettings = HomeSettings(),
     val layout: HomeLayout = HomeLayout(),
+    val ai: AiSettings = AiSettings(),
 )

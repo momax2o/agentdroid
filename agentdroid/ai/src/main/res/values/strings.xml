@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Every string of Plan 4, so later tasks never edit this file. Names are binding. -->
+<resources>
+    <!-- Errors (one line each) -->
+    <string name="ai_error_no_key">Add your Claude API key to start.</string>
+    <string name="ai_error_invalid_key">Claude didn\'t accept your API key.</string>
+    <string name="ai_error_billing">Your Anthropic account is out of credit.</string>
+    <string name="ai_error_permission">This key can\'t use that model.</string>
+    <string name="ai_error_bad_request">Claude couldn\'t read this conversation.</string>
+    <string name="ai_error_rate_limited">Too many requests right now. Try again in %1$d s.</string>
+    <string name="ai_error_rate_limited_plain">Too many requests right now.</string>
+    <string name="ai_error_provider_down">Claude isn\'t responding right now.</string>
+    <string name="ai_error_offline">You\'re offline.</string>
+    <string name="ai_error_refused">Claude won\'t help with that one.</string>
+    <string name="ai_error_cut_short">The answer was cut short.</string>
+    <string name="ai_error_speech_not_understood">I didn\'t catch that.</string>
+    <string name="ai_error_mic_permission">Allow the microphone to talk to Claude.</string>
+    <string name="ai_error_speech_pack">Speech for this language isn\'t downloaded yet.</string>
+    <string name="ai_error_speech_unavailable">Voice isn\'t available on this phone right now.</string>
+
+    <!-- Actions -->
+    <string name="ai_action_retry">Retry</string>
+    <string name="ai_action_settings">Open settings</string>
+    <string name="ai_action_type">Type instead</string>
+    <string name="ai_action_try_again">Try again</string>
+    <string name="ai_action_allow">Allow</string>
+    <string name="ai_action_download">Download</string>
+    <string name="ai_action_new_chat">New chat</string>
+
+    <!-- Orb, listening -->
+    <string name="ai_orb_label">Claude. Tap to type, hold to talk</string>
+    <string name="ai_listening_label">CLAUDE · LISTENING</string>
+    <string name="ai_listening_hint">Release to send · slide down to cancel</string>
+    <string name="ai_listening_finishing">Got it…</string>
+
+    <!-- Chat -->
+    <string name="ai_chat_title">CLAUDE</string>
+    <string name="ai_chat_heard">CLAUDE HEARD</string>
+    <string name="ai_chat_close">Close</string>
+    <string name="ai_chat_input_hint">Ask Claude</string>
+    <string name="ai_chat_send">Send</string>
+    <string name="ai_chat_stop">Stop</string>
+    <string name="ai_chat_mic">Talk</string>
+    <string name="ai_chat_mic_stop">Stop listening</string>
+    <string name="ai_chat_earlier">Earlier · %1$s</string>
+    <string name="ai_chat_thinking">Thinking…</string>
+    <string name="ai_chat_stopped">Stopped</string>
+    <string name="ai_chat_empty">Ask anything, or ask Claude to set an alarm, text someone or open an app.</string>
+    <string name="ai_chat_privacy">What you type or say, plus the date, time and time zone, goes to Anthropic. Nothing else is attached.</string>
+    <string name="ai_mic_ready">Microphone on. Tap the mic to talk.</string>
+
+    <!-- Plan -->
+    <string name="ai_plan_label">PLAN</string>
+    <string name="ai_plan_cancel">Cancel</string>
+    <string name="ai_plan_hint">Nothing runs until you tap Do. Untick what you don\'t want.</string>
+    <string name="ai_plan_not_run">Not run</string>
+    <string name="ai_plan_cancelled">Cancelled</string>
+
+    <!-- Step rows -->
+    <string name="ai_step_open_app">Open %1$s</string>
+    <string name="ai_step_call">Call %1$s</string>
+    <string name="ai_step_sms">Text %1$s</string>
+    <string name="ai_step_whatsapp">WhatsApp %1$s</string>
+    <string name="ai_step_alarm">Alarm at %1$s</string>
+    <string name="ai_step_timer">Timer for %1$s</string>
+    <string name="ai_step_event">Add “%1$s”</string>
+    <string name="ai_step_event_time">%1$s – %2$s</string>
+    <string name="ai_note_whatsapp">Opens WhatsApp for you to finish.</string>
+    <string name="ai_note_sms">Opens Messages for you to finish.</string>
+    <string name="ai_note_call">Starts the call.</string>
+    <string name="ai_note_dial">Opens the dialer with the number.</string>
+    <string name="ai_note_event">Opens Calendar for you to save.</string>
+    <string name="ai_note_silent">Sets it without opening Clock.</string>
+
+    <!-- Outcomes -->
+    <string name="ai_outcome_done">Done</string>
+    <string name="ai_outcome_opened">Opened</string>
+    <string name="ai_outcome_open">Open</string>
+    <string name="ai_outcome_skipped">Skipped</string>
+    <string name="ai_outcome_failed">Didn\'t start</string>
+
+    <!-- Unresolved steps -->
+    <string name="ai_unresolved_invalid">Claude\'s request for this step was incomplete.</string>
+    <string name="ai_unresolved_no_contact">No contact called “%1$s”.</string>
+    <string name="ai_unresolved_several">Several contacts match “%1$s”: %2$s. Say the full name.</string>
+    <string name="ai_unresolved_no_number">%1$s has no phone number.</string>
+    <string name="ai_unresolved_no_country">Can\'t tell the country code of %1$s\'s number for WhatsApp.</string>
+    <string name="ai_unresolved_no_whatsapp">WhatsApp isn\'t installed.</string>
+    <string name="ai_unresolved_no_app">No app called “%1$s”.</string>
+    <string name="ai_unresolved_several_apps">Several apps match “%1$s”: %2$s.</string>
+    <string name="ai_unresolved_contacts_off">Contacts access is off, so people can\'t be found.</string>
+
+    <!-- Ask row in search -->
+    <string name="ai_ask_row">Ask Claude · Enter</string>
+    <string name="ai_ask_row_desc">Ask Claude: %1$s</string>
+
+    <!-- Settings -->
+    <string name="ai_settings_title">Claude</string>
+    <string name="ai_settings_entry_summary">API key, model, voice and usage</string>
+    <string name="ai_settings_key">API key</string>
+    <string name="ai_settings_key_none">No key yet. Copy your key from the Anthropic console, then tap Paste key.</string>
+    <string name="ai_settings_key_set">Key ends in …%1$s</string>
+    <string name="ai_settings_key_paste">Paste key</string>
+    <string name="ai_settings_key_remove">Remove key</string>
+    <string name="ai_settings_key_remove_confirm">Remove the API key from this phone?</string>
+    <string name="ai_settings_key_invalid">The clipboard doesn\'t hold an API key.</string>
+    <string name="ai_settings_key_saved">Key saved. Clipboard cleared.</string>
+    <string name="ai_settings_test">Test connection</string>
+    <string name="ai_settings_test_running">Testing…</string>
+    <string name="ai_settings_test_ok">Connected to %1$s · first word %2$s s · done %3$s s</string>
+    <string name="ai_settings_model">Model</string>
+    <!-- The default is marked at runtime, not in these names. -->
+    <string name="ai_model_fable">Fable 5.2 · most capable · $8 / $40 per million tokens</string>
+    <string name="ai_model_opus">Opus 5.5 · capable · $4 / $20</string>
+    <string name="ai_model_sonnet">Sonnet 5.5 · faster · $2 / $10</string>
+    <string name="ai_model_haiku">Haiku 5.5 · fastest · $0.10 / $0.50</string>
+    <string name="ai_settings_voice">Voice input</string>
+    <string name="ai_voice_on_device">Hold the orb: on-device recognition</string>
+    <string name="ai_voice_wispr">Wispr Flow: the orb opens the keyboard</string>
+    <string name="ai_settings_language">Speech language</string>
+    <string name="ai_lang_auto">Automatic (English and Arabic)</string>
+    <string name="ai_lang_en">English</string>
+    <string name="ai_lang_ar">Arabic (Egypt)</string>
+    <string name="ai_settings_speak">Speak answers aloud</string>
+    <string name="ai_settings_usage">This month</string>
+    <!-- %1$s is the provider ("Claude"), %2$s the token count, %3$s the cost. -->
+    <string name="ai_settings_usage_line">%1$s · %2$s tokens · about %3$s</string>
+    <string name="ai_settings_usage_unpriced">%1$s · %2$s tokens · about %3$s · some not priced</string>
+    <string name="ai_settings_clear">Clear chat history</string>
+    <string name="ai_settings_clear_confirm">Delete every chat on this phone? This can\'t be undone. Usage totals stay.</string>
+    <string name="ai_settings_cleared">Chat history cleared.</string>
+    <string name="ai_dialog_cancel">Cancel</string>
+    <string name="ai_dialog_remove">Remove</string>
+    <string name="ai_dialog_delete">Delete</string>
+    <string name="ai_home_settings_claude">Claude settings</string>
+</resources>
