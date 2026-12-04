@@ -100,3 +100,24 @@ fun isEmptyAt(
     val (x, y) = cellAt(offset, layoutSize, size, layoutDirection) ?: return true
     return occupied.none { x in it.x until it.x + it.spanX && y in it.y until it.y + it.spanY }
 }
+
+/**
+ * [isEmptyAt] for a touch on a whole Your apps page. [offset] is relative to the page's
+ * top-left corner, [pageSize] is the page's size, [insets] are the physical paddings
+ * around the grid (system insets plus the 16dp side padding). The offset is made
+ * relative to the padded grid first, as [cellAt] requires; a touch in the padding is empty.
+ */
+fun isEmptyAtPage(
+    offset: Offset,
+    pageSize: IntSize,
+    left: Int,
+    top: Int,
+    right: Int,
+    bottom: Int,
+    size: GridSize,
+    occupied: List<GridEntry>,
+    layoutDirection: LayoutDirection = LayoutDirection.Ltr,
+): Boolean {
+    val grid = IntSize(pageSize.width - left - right, pageSize.height - top - bottom)
+    return isEmptyAt(Offset(offset.x - left, offset.y - top), grid, size, occupied, layoutDirection)
+}

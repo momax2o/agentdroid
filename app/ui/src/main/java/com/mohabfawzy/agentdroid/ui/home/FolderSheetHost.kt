@@ -56,7 +56,9 @@ private fun FolderApp(
     onTakeOut: (key: String) -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
-    EditTapGuard(editMode = editMode, onTap = { menuOpen = true }) { appCell(app) }
+    EditTapGuard(editMode = editMode, label = app.labelOverride ?: app.label, onTap = { menuOpen = true }) {
+        appCell(app)
+    }
     if (editMode) {
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
             DropdownMenuItem(
@@ -71,10 +73,33 @@ private fun FolderApp(
 }
 
 /**
- * [FolderSheetHost] bound to Home: renames and take-outs go through [LocalHomeVM],
- * and apps are drawn with upstream's `GridItem`. A taken-out app lands in the first
- * free cell; when no cell is free the layout is left as it was.
+ * [FolderSheetHost] bound to a layout: the one binding of renames and take-outs, used by
+ * [HomeFolderSheet] (and so by the grid and the dock). A taken-out app lands in the first
+ * free cell of [appPages] pages; when no cell is free the layout is left as it was.
  */
+@Composable
+internal fun BoundFolderSheet(
+    folder: ResolvedItem.Folder<Application>,
+    editMode: Boolean,
+    updateLayout: ((HomeLayout) -> HomeLayout) -> Unit,
+    appPages: () -> Int,
+    onDismiss: () -> Unit,
+    appCell: @Composable (Application) -> Unit,
+) {
+    FolderSheetHost(
+        folder = folder,
+        editMode = editMode,
+        onRename = { label -> updateLayout { it.renameFolder(folder.folder.id, label) } },
+        onTakeOut = { key ->
+            val pages = appPages()
+            updateLayout { it.takeOut(folder.folder.id, key, pages) }
+        },
+        onDismiss = onDismiss,
+        appCell = appCell,
+    )
+}
+
+/** [BoundFolderSheet] on [LocalHomeVM], apps drawn with upstream's `GridItem`. */
 @Composable
 internal fun HomeFolderSheet(
     folder: ResolvedItem.Folder<Application>,
@@ -82,14 +107,11 @@ internal fun HomeFolderSheet(
     onDismiss: () -> Unit,
 ) {
     val vm = LocalHomeVM.current
-    FolderSheetHost(
+    BoundFolderSheet(
         folder = folder,
         editMode = editMode,
-        onRename = { label -> vm.updateLayout { it.renameFolder(folder.folder.id, label) } },
-        onTakeOut = { key ->
-            val pages = vm.uiState.value?.pages?.count { it.ref.kind == PageKind.Apps }?.coerceAtLeast(1) ?: 1
-            vm.updateLayout { it.takeOut(folder.folder.id, key, pages) }
-        },
+        updateLayout = vm::updateLayout,
+        appPages = { vm.uiState.value?.pages?.count { it.ref.kind == PageKind.Apps }?.coerceAtLeast(1) ?: 1 },
         onDismiss = onDismiss,
         appCell = { app -> HomeAppCell(app) },
     )

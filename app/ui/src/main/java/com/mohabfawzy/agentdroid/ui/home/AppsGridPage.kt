@@ -22,7 +22,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -42,7 +43,7 @@ import de.mm20.launcher2.ui.locals.LocalGridSettings
 import com.mohabfawzy.agentdroid.home.R as HomeR
 
 /** Side padding of a Your apps page. */
-private val PageSidePadding = 16.dp
+internal val AppsPageSidePadding = 16.dp
 
 /** The folder tile matches the 48dp icons upstream's `GridItem` draws. */
 private val GridFolderTile = 48.dp
@@ -74,6 +75,7 @@ fun AppsGridPage(appsIndex: Int, resolved: ResolvedHome<Application>, editMode: 
         editMode = editMode,
         cells = cells,
         modifier = modifier,
+        folderSheet = { folder, edit, dismiss -> HomeFolderSheet(folder, edit, dismiss) },
     )
 }
 
@@ -103,9 +105,8 @@ internal fun AppsGridContent(
     cells: AppsGridCells,
     modifier: Modifier = Modifier,
     size: GridSize = GridSize(),
+    folderSheet: @Composable (ResolvedItem.Folder<Application>, editMode: Boolean, onDismiss: () -> Unit) -> Unit,
     onEditTap: (ResolvedEntry<Application>) -> Unit = {},
-    onTakeOut: (folderId: String, key: String) -> Unit = { _, _ -> },
-    onRenameFolder: (folderId: String, label: String) -> Unit = { _, _ -> },
 ) {
     val hidden = LocalHiddenKeys.current
     val entries = remember(resolved, page, hidden) {
@@ -124,10 +125,14 @@ internal fun AppsGridContent(
             HomeGridLayout(
                 size = size,
                 entries = entries,
-                modifier = Modifier.fillMaxSize().padding(horizontal = PageSidePadding),
+                modifier = Modifier.fillMaxSize().padding(horizontal = AppsPageSidePadding),
             ) { entry ->
                 when (val item = entry.item) {
-                    is ResolvedItem.App -> EditTapGuard(editMode = editMode, onTap = { editTap(entry) }) {
+                    is ResolvedItem.App -> EditTapGuard(
+                        editMode = editMode,
+                        label = item.app.labelOverride ?: item.app.label,
+                        onTap = { editTap(entry) },
+                    ) {
                         cells.app(item.app)
                     }
 
@@ -164,14 +169,7 @@ internal fun AppsGridContent(
                 entries.firstNotNullOfOrNull { (it.item as? ResolvedItem.Folder)?.takeIf { f -> f.folder.id == id } }
             }
             if (open != null) {
-                FolderSheetHost(
-                    folder = open,
-                    editMode = editMode,
-                    onRename = { onRenameFolder(open.folder.id, it) },
-                    onTakeOut = { onTakeOut(open.folder.id, it) },
-                    onDismiss = { openFolderId = null },
-                    appCell = cells.app,
-                )
+                folderSheet(open, editMode) { openFolderId = null }
             } else if (openFolderId != null) {
                 // The folder is gone (its last-but-one app was taken out): forget it.
                 LaunchedEffect(openFolderId) { openFolderId = null }
@@ -181,22 +179,23 @@ internal fun AppsGridContent(
 }
 
 /**
- * Edit mode's guard over an app cell. Upstream `GridItem` launches the app on every tap,
- * so in [editMode] a transparent layer sits over the cell and takes the tap ([onTap]);
- * the app underneath never sees it. For TalkBack the cell is one node whose click is [onTap].
- * Outside edit mode the cell is untouched.
+ * Edit mode's guard over an app cell. Upstream `GridItem` launches the app on every tap
+ * (and its `combinedClickable` is a node of its own), so in [editMode] a transparent layer
+ * takes the touch ([onTap]) and the cell's own semantics are replaced: TalkBack sees one
+ * node, read as [label], whose only click is [onTap]. Outside edit mode the cell is untouched.
  *
  * Task 6 adds long-press and drag to the layer; this is the place.
  */
 @Composable
-internal fun EditTapGuard(editMode: Boolean, onTap: () -> Unit, content: @Composable () -> Unit) {
+internal fun EditTapGuard(editMode: Boolean, label: String, onTap: () -> Unit, content: @Composable () -> Unit) {
     if (!editMode) {
         content()
         return
     }
     val tap by rememberUpdatedState(onTap)
     Box(
-        modifier = Modifier.semantics(mergeDescendants = true) {
+        modifier = Modifier.clearAndSetSemantics {
+            contentDescription = label
             onClick { tap(); true }
         },
         contentAlignment = Alignment.Center,

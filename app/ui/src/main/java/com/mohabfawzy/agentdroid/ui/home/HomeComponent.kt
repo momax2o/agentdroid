@@ -18,6 +18,11 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import com.mohabfawzy.agentdroid.home.layout.GridSize
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -272,10 +277,33 @@ internal class HomeComponent : ScaffoldComponent(), KoinComponent {
                 modifier = modifier,
                 pagerHost = { pager -> EditModeHost(edit) { pager() } },
                 pageContent = { page, padding ->
+                    val density = LocalDensity.current
+                    val direction = LocalLayoutDirection.current
+                    var pageSize by remember { mutableStateOf(IntSize.Zero) }
+                    val isApps = page.ref.kind == PageKind.Apps
+                    val occupied = remember(ui.resolved, page.ref) {
+                        if (isApps) ui.resolved.occupiedOn(page.ref.appsIndex) else emptyList()
+                    }
+                    val isEmptyAt: (Offset) -> Boolean = { offset ->
+                        if (!isApps) true else with(density) {
+                            isEmptyAtPage(
+                                offset = offset,
+                                pageSize = pageSize,
+                                left = padding.calculateLeftPadding(direction).roundToPx() + AppsPageSidePadding.roundToPx(),
+                                top = padding.calculateTopPadding().roundToPx(),
+                                right = padding.calculateRightPadding(direction).roundToPx() + AppsPageSidePadding.roundToPx(),
+                                bottom = padding.calculateBottomPadding().roundToPx(),
+                                size = GridSize(),
+                                occupied = occupied,
+                                layoutDirection = direction,
+                            )
+                        }
+                    }
                     val pageModifier = Modifier
                         .fillMaxSize()
+                        .onSizeChanged { pageSize = it }
                         .homeEmptySpaceGestures(
-                            isEmptyAt = { true },
+                            isEmptyAt = isEmptyAt,
                             onLongPress = edit::enter,
                             onDoubleTap = { scope.launch { currentState.onDoubleTap() } },
                             onTap = wallpaperTap,

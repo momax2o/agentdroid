@@ -40,7 +40,13 @@ import com.mohabfawzy.agentdroid.data.HomeLayout
 import com.mohabfawzy.agentdroid.glass.theme.GlassTheme
 import com.mohabfawzy.agentdroid.home.layout.GridSize
 import com.mohabfawzy.agentdroid.home.layout.ResolvedHome
+import com.mohabfawzy.agentdroid.home.layout.ResolvedItem
 import com.mohabfawzy.agentdroid.home.layout.resolve
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.hasAnyAncestor
 import com.mohabfawzy.agentdroid.home.ui.FolderIcon
 import de.mm20.launcher2.search.Application
 import de.mm20.launcher2.ui.locals.LocalGridSettings
@@ -102,6 +108,7 @@ class AppsGridPageTest {
         cells: AppsGridCells = plainCells,
         onEditTap: (String) -> Unit = {},
         onTakeOut: (String, String) -> Unit = { _, _ -> },
+        folderSheet: (@Composable (ResolvedItem.Folder<Application>, Boolean, () -> Unit) -> Unit)? = null,
         direction: LayoutDirection = LayoutDirection.Ltr,
         fontScale: Float = 1f,
         hidden: Set<String> = emptySet(),
@@ -122,7 +129,16 @@ class AppsGridPageTest {
                             cells = cells,
                             modifier = Modifier.size(width = 360.dp, height = 600.dp),
                             onEditTap = { onEditTap(it.entry.id) },
-                            onTakeOut = onTakeOut,
+                            folderSheet = folderSheet ?: { folder, edit, dismiss ->
+                                FolderSheetHost(
+                                    folder = folder,
+                                    editMode = edit,
+                                    onRename = {},
+                                    onTakeOut = { onTakeOut(folder.folder.id, it) },
+                                    onDismiss = dismiss,
+                                    appCell = cells.app,
+                                )
+                            },
                         )
                     }
                 }
@@ -268,8 +284,8 @@ class AppsGridPageTest {
         setGrid(resolve(folderLayout), editMode = true, cells = folderCells, onTakeOut = { f, k -> takenOut += f to k })
         rule.onNodeWithContentDescription("Folder Work, 3 apps").performClick()
         rule.onAllNodesWithText("Take out of folder").assertCountEquals(0)
-        // In edit mode the cell is one merged node, so the tag is found in the unmerged tree.
-        rule.onNodeWithTag("cell_app://b", useUnmergedTree = true).performClick()
+        // In edit mode the cell is one node, read as the app label.
+        rule.onNodeWithContentDescription("app://b").performClick()
         rule.onNodeWithText("Take out of folder").performClick()
         rule.runOnIdle { assertEquals(listOf("f1" to "app://b"), takenOut) }
     }
@@ -317,15 +333,16 @@ class AppsGridPageTest {
             cells = launchingCells(launched),
             onEditTap = { taps += it },
         )
-        rule.onNodeWithTag("cell_app://a").performClick()
+        rule.onNodeWithContentDescription("app://a").performClick()
         rule.runOnIdle {
             assertEquals("a tap in edit mode must not launch", emptyList<String>(), launched)
             assertEquals(listOf("a"), taps)
         }
     }
 
+    /** I-2: TalkBack in edit mode finds exactly one click per cell, and it never launches. */
     @Test
-    fun editModeCellHasOneClickableNodeForTalkBack() {
+    fun editModeCellHasExactlyOneClickNodeForTalkBack() {
         val launched = mutableListOf<String>()
         val taps = mutableListOf<String>()
         setGrid(
@@ -334,15 +351,78 @@ class AppsGridPageTest {
             cells = launchingCells(launched),
             onEditTap = { taps += it },
         )
-        val node = rule.onNodeWithTag("cell_app://a").fetchSemanticsNode()
-        val merged = node.parent
-        assertNotNull(merged)
-        // The accessibility click goes to the edit tap too, never to the launch.
-        rule.runOnIdle { merged!!.config[SemanticsActions.OnClick].action?.invoke() }
+        val clickable = SemanticsMatcher.keyIsDefined(SemanticsActions.OnClick)
+        // The merged tree is what TalkBack reads (the cleared child stays only in the unmerged one).
+        rule.onAllNodes(hasAnyAncestor(hasTestTag("page")) and clickable).assertCountEquals(1)
+        val node = rule.onNodeWithContentDescription("app://a").fetchSemanticsNode()
+        rule.runOnIdle { node.config[SemanticsActions.OnClick].action?.invoke() }
         rule.runOnIdle {
             assertEquals(emptyList<String>(), launched)
             assertEquals(listOf("a"), taps)
         }
+    }
+
+    /** Normal mode keeps upstream's semantics: the cell's own click launches. */
+    @Test
+    fun normalModeCellKeepsItsOwnClick() {
+        val launched = mutableListOf<String>()
+        setGrid(
+            resolve(HomeLayout(grid = listOf(appEntry("a", 0, 0)))),
+            cells = launchingCells(launched),
+        )
+        val node = rule.onNodeWithTag("cell_app://a").fetchSemanticsNode()
+        rule.runOnIdle { node.config[SemanticsActions.OnClick].action?.invoke() }
+        rule.runOnIdle { assertEquals(listOf("app://a"), launched) }
+    }
+
+    /** I-1: the one binding of folder renames and take-outs changes the layout. */
+    @Test
+    fun boundFolderSheetRenamesAndTakesOutThroughTheLayout() {
+        var layout by mutableStateOf(
+            HomeLayout(
+                grid = folderLayout.grid,
+                folders = listOf(FolderEntry("f1", "Work", listOf("app://a", "app://b", "app://c"))),
+                seeded = true,
+            ),
+        )
+        setGrid(
+            resolve(layout),
+            editMode = true,
+            cells = folderCells,
+            folderSheet = { folder, edit, dismiss ->
+                BoundFolderSheet(
+                    folder = folder,
+                    editMode = edit,
+                    updateLayout = { transform -> layout = transform(layout) },
+                    appPages = { 1 },
+                    onDismiss = dismiss,
+                    appCell = folderCells.app,
+                )
+            },
+        )
+        rule.onNodeWithContentDescription("Folder Work, 3 apps").performClick()
+        rule.onNodeWithContentDescription("app://b").performClick()
+        rule.onNodeWithText("Take out of folder").performClick()
+        rule.runOnIdle {
+            assertEquals(listOf("app://a", "app://c"), layout.folders.single().keys)
+            assertTrue(layout.grid.any { it.item == HomeItem.App("app://b") })
+        }
+    }
+
+    @Test
+    fun pageTouchesAreMadeRelativeToThePaddedGrid() {
+        // 360x600 page, system insets of 10dp top and bottom, 16dp sides: grid 328x580.
+        val occupied = listOf(appEntry("a", 0, 0), appEntry("gone", 3, 5))
+        fun empty(x: Float, y: Float, dir: LayoutDirection = LayoutDirection.Ltr) = isEmptyAtPage(
+            Offset(x, y), IntSize(360, 600), 16, 10, 16, 10, size, occupied, dir,
+        )
+        assertFalse(empty(16f + 5f, 10f + 5f))          // inside cell (0, 0)
+        assertTrue(empty(5f, 5f))                        // in the padding
+        assertTrue(empty(16f + 82f + 5f, 10f + 5f))      // cell (1, 0)
+        assertFalse(empty(360f - 16f - 5f, 600f - 10f - 5f)) // cell (3, 5): a locked app's, drawn as nothing
+        // RTL: column 0 is on the right.
+        assertFalse(empty(360f - 16f - 5f, 10f + 5f, LayoutDirection.Rtl))
+        assertTrue(empty(16f + 5f, 10f + 5f, LayoutDirection.Rtl))
     }
 
     @Test
