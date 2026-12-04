@@ -52,12 +52,16 @@ import com.mohabfawzy.agentdroid.home.layout.DockLayout
 import com.mohabfawzy.agentdroid.home.seams.OrbController
 import com.mohabfawzy.agentdroid.home.undo.UndoQueue
 import com.mohabfawzy.agentdroid.ui.home.edit.HomeSettingsSheet
+import com.mohabfawzy.agentdroid.ui.home.edit.LocalHomeDrag
 import com.mohabfawzy.agentdroid.ui.home.edit.PagesSheet
 import com.mohabfawzy.agentdroid.ui.home.edit.RemovalActions
 import com.mohabfawzy.agentdroid.ui.home.edit.WallpaperSheet
 import com.mohabfawzy.agentdroid.ui.home.edit.WidgetAddResult
 import com.mohabfawzy.agentdroid.ui.home.edit.WidgetAdder
 import com.mohabfawzy.agentdroid.ui.home.edit.WidgetsSheet
+import com.mohabfawzy.agentdroid.ui.home.edit.rememberHomeDragState
+import com.mohabfawzy.agentdroid.glass.theme.GlassTheme
+import androidx.compose.ui.unit.LayoutDirection
 import de.mm20.launcher2.globalactions.GlobalActionsService
 import de.mm20.launcher2.permissions.PermissionGroup
 import de.mm20.launcher2.permissions.PermissionsManager
@@ -281,6 +285,27 @@ internal class HomeComponent : ScaffoldComponent(), KoinComponent {
         }
         val hiddenKeys = pending?.hiddenKeys ?: emptySet()
 
+        // Drag and drop in edit mode (Task 7). Holding at a pager edge turns towards that edge,
+        // only onto a Your apps page (R28: dragging never makes a page). The edge is physical;
+        // a right-to-left pager runs the other way.
+        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+        val reduceMotion = GlassTheme.reduceMotion
+        val drag = rememberHomeDragState(
+            resolved = ui.resolved,
+            hidden = hiddenKeys,
+            updateLayout = vm::applyLayout,
+            removal = removal,
+            onFlip = { physical ->
+                val pagerState = controller.pagerState
+                val target = pagerState.currentPage + if (rtl) -physical else physical
+                if (currentUi.pages.getOrNull(target)?.ref?.kind == PageKind.Apps) {
+                    scope.launch {
+                        if (reduceMotion) pagerState.scrollToPage(target) else pagerState.animateScrollToPage(target)
+                    }
+                }
+            },
+        )
+
         // Edit mode's sheets. They close with edit mode, and survive recreation while it lasts.
         var sheet by rememberSaveable { mutableStateOf<EditSheet?>(null) }
         var replaceSlot by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -321,6 +346,7 @@ internal class HomeComponent : ScaffoldComponent(), KoinComponent {
             LocalRemovalActions provides removal,
             LocalHiddenKeys provides hiddenKeys,
             LocalUndoTimeoutMillis provides undoTimeout,
+            LocalHomeDrag provides drag,
         ) {
             HomeShell(
                 pages = ui.pages,
@@ -332,6 +358,7 @@ internal class HomeComponent : ScaffoldComponent(), KoinComponent {
                 pagerHost = { pager, hostInsets, clearance ->
                     EditModeHost(
                         edit,
+                        drag = drag,
                         onWallpaper = { sheet = EditSheet.Wallpaper },
                         onWidgets = { sheet = EditSheet.Widgets },
                         onPages = { sheet = EditSheet.Pages },
@@ -413,6 +440,7 @@ internal class HomeComponent : ScaffoldComponent(), KoinComponent {
                                 // In edit mode every slot opens the Replace sheet.
                                 onChooseEmpty = { replaceSlot = position },
                                 onEditTap = { replaceSlot = position },
+                                position = position,
                             )
                         },
                     )

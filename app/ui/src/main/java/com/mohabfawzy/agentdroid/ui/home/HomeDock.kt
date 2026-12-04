@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.stateDescription
@@ -47,9 +48,13 @@ import com.mohabfawzy.agentdroid.glass.orb.OrbSize
 import com.mohabfawzy.agentdroid.glass.surface.IconTile
 import com.mohabfawzy.agentdroid.glass.theme.GlassTheme
 import com.mohabfawzy.agentdroid.home.layout.DockCell
+import com.mohabfawzy.agentdroid.home.layout.DragSource
 import com.mohabfawzy.agentdroid.home.layout.ResolvedItem
 import com.mohabfawzy.agentdroid.home.ui.DockBar
 import com.mohabfawzy.agentdroid.home.ui.FolderIcon
+import com.mohabfawzy.agentdroid.ui.home.edit.LocalHomeDrag
+import com.mohabfawzy.agentdroid.ui.home.edit.rememberDragHandle
+import com.mohabfawzy.agentdroid.ui.home.edit.rememberDropTarget
 import de.mm20.launcher2.search.Application
 import de.mm20.launcher2.ui.launcher.search.common.grid.GridItem
 import de.mm20.launcher2.ui.locals.LocalGridSettings
@@ -157,7 +162,8 @@ internal fun HomeDock(
 
 /**
  * The orb in its dock cell: one Button for TalkBack (tap, and long press for
- * hold), the dot pattern as big as the cell allows, up to 72dp.
+ * hold), the dot pattern as big as the cell allows, up to 72dp. With a `LocalHomeDrag` it is
+ * the Orb drop target, where a dragged item only snaps back (R31: it is not replaceable).
  */
 @Composable
 private fun DockOrb(
@@ -177,8 +183,10 @@ private fun DockOrb(
     fun showLocked() {
         Toast.makeText(context, lockedNow, Toast.LENGTH_SHORT).show()
     }
+    val drag = LocalHomeDrag.current
     BoxWithConstraints(
         modifier = Modifier
+            .then(if (drag != null) Modifier.onPlaced { drag.orb = it } else Modifier)
             .semantics(mergeDescendants = true) {
                 role = Role.Button
                 this.customActions = customActions
@@ -245,6 +253,9 @@ private fun DockOrb(
  * With [onEditTap] set, a tap on any slot in [editMode] (app, folder or empty) calls it and
  * launches nothing, like the grid's [EditTapGuard]; the Replace sheet is the way to change
  * a slot. Without it a folder still opens its sheet and an empty slot calls [onChooseEmpty].
+ *
+ * With its [position] and a `LocalHomeDrag`, the slot is a drop target, and in edit mode (when
+ * guarded) its app or folder is a drag source (Task 7).
  */
 @Composable
 internal fun DockSlot(
@@ -254,16 +265,24 @@ internal fun DockSlot(
     modifier: Modifier = Modifier,
     folderPreview: @Composable (Application) -> Unit = { FolderPreviewIcon(it) },
     onEditTap: (() -> Unit)? = null,
+    position: Int? = null,
 ) {
-    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+    val drag = LocalHomeDrag.current?.takeIf { position != null }
+    val dropTarget = if (drag != null && position != null) rememberDropTarget(drag.dockSlots, position) else Modifier
+    BoxWithConstraints(modifier.then(dropTarget), contentAlignment = Alignment.Center) {
         val icon = min(MaxDockIcon, maxWidth - 8.dp).coerceAtLeast(40.dp)
         val guarded = editMode && onEditTap != null
         val tap = onEditTap ?: {}
+        val handle = if (guarded && drag != null && position != null && (item is ResolvedItem.App || item is ResolvedItem.Folder)) {
+            rememberDragHandle(drag, DragSource.Dock(position), origin = null)
+        } else {
+            null
+        }
         when (item) {
-            is ResolvedItem.App -> EditTapGuard(guarded, item.app.labelOverride ?: item.app.label, tap) {
+            is ResolvedItem.App -> EditTapGuard(guarded, item.app.labelOverride ?: item.app.label, tap, handle) {
                 AppIcon(item.app, icon)
             }
-            is ResolvedItem.Folder -> EditTapGuard(guarded, item.folder.label, tap) {
+            is ResolvedItem.Folder -> EditTapGuard(guarded, item.folder.label, tap, handle) {
                 FolderDockIcon(item, icon, editMode && !guarded, folderPreview)
             }
             is ResolvedItem.Stack, null -> EmptySlot(editMode, onEditTap ?: onChooseEmpty)

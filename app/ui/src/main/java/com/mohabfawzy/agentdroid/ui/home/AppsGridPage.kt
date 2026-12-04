@@ -13,7 +13,13 @@ import androidx.compose.ui.platform.LocalContext
 import android.widget.Toast
 import com.mohabfawzy.agentdroid.data.GridEntry
 import com.mohabfawzy.agentdroid.data.PageKind
+import com.mohabfawzy.agentdroid.home.layout.Cell
+import com.mohabfawzy.agentdroid.home.layout.DragSource
+import com.mohabfawzy.agentdroid.ui.home.edit.DragHandle
 import com.mohabfawzy.agentdroid.ui.home.edit.ItemEditActions
+import com.mohabfawzy.agentdroid.ui.home.edit.LocalHomeDrag
+import com.mohabfawzy.agentdroid.ui.home.edit.rememberDragHandle
+import com.mohabfawzy.agentdroid.ui.home.edit.rememberDropTarget
 import com.mohabfawzy.agentdroid.ui.home.edit.ItemEditSheetHost
 import com.mohabfawzy.agentdroid.ui.home.edit.MoveTarget
 import com.mohabfawzy.agentdroid.ui.home.edit.moveEntryToPage
@@ -161,8 +167,11 @@ private fun homeCells(editMode: Boolean) = AppsGridCells(
  *
  * - **Icons (F19):** the icon size is set only through `LocalGridSettings` (4 columns, 48,
  *   labels shown); no tile is drawn behind `GridItem` until Plan 2's F25.
- * - **Edit mode (F18):** [onEditTap] gets a tap on an app. Task 6 adds long-press and drag
- *   at the same place ([EditTapGuard]).
+ * - **Edit mode (F18):** [onEditTap] gets a tap on an app ([EditTapGuard]).
+ * - **Dragging (Task 7):** with a `LocalHomeDrag`, in edit mode every app, folder and stack is
+ *   a drag source (a long press lifts it), and the grid registers as page [page]'s drop target.
+ *   A folder then has a guard too, whose tap opens it as its own tap did; it keeps its
+ *   semantics. A stack takes the long press wherever its own content leaves the touch alone.
  * - **Unresolved apps** are not in `resolved.grid`; they draw nothing and their cell stays
  *   taken (see [isEmptyAt] with `resolved.occupiedOn(page)`).
  * - **Stacks** fill the width of their block; entries held by an undo offer are not drawn.
@@ -189,19 +198,30 @@ internal fun AppsGridContent(
     val gridSettings = remember(settings) { settings.copy(columnCount = 4, iconSize = 48, showLabels = true) }
     var openFolderId by rememberSaveable { mutableStateOf<String?>(null) }
     val editTap by rememberUpdatedState(onEditTap)
+    val drag = LocalHomeDrag.current
+    val dropTarget = if (drag != null) rememberDropTarget(drag.grids, page) else Modifier
+
+    /** In edit mode with dragging on, [entry]'s drag handle. */
+    @Composable
+    fun handleFor(entry: ResolvedEntry<Application>): DragHandle? {
+        if (!editMode || drag == null) return null
+        val e = entry.entry
+        return rememberDragHandle(drag, DragSource.Grid(e.id), Cell(e.page, e.x, e.y))
+    }
 
     CompositionLocalProvider(LocalGridSettings provides gridSettings) {
         Box(modifier) {
             HomeGridLayout(
                 size = size,
                 entries = entries,
-                modifier = Modifier.fillMaxSize().padding(horizontal = AppsPageSidePadding),
+                modifier = Modifier.fillMaxSize().padding(horizontal = AppsPageSidePadding).then(dropTarget),
             ) { entry ->
                 when (val item = entry.item) {
                     is ResolvedItem.App -> EditTapGuard(
                         editMode = editMode,
                         label = item.app.labelOverride ?: item.app.label,
                         onTap = { editTap(entry) },
+                        drag = handleFor(entry),
                     ) {
                         cells.app(item.app)
                     }
@@ -212,16 +232,33 @@ internal fun AppsGridContent(
                                 { cells.folderPreview(app) }
                             }
                         }
-                        FolderIcon(
-                            label = item.folder.label,
-                            appCount = item.apps.size,
-                            previews = previews,
-                            onClick = { openFolderId = item.folder.id },
-                            size = GridFolderTile,
-                        )
+                        val handle = handleFor(entry)
+                        EditTapGuard(
+                            editMode = handle != null,
+                            label = null,
+                            onTap = { openFolderId = item.folder.id },
+                            drag = handle,
+                        ) {
+                            FolderIcon(
+                                label = item.folder.label,
+                                appCount = item.apps.size,
+                                previews = previews,
+                                onClick = { openFolderId = item.folder.id },
+                                size = GridFolderTile,
+                            )
+                        }
                     }
 
-                    is ResolvedItem.Stack -> cells.stack(item.stackId, Modifier.fillMaxWidth())
+                    is ResolvedItem.Stack -> {
+                        val handle = handleFor(entry)
+                        if (handle == null) {
+                            cells.stack(item.stackId, Modifier.fillMaxWidth())
+                        } else {
+                            Box(Modifier.fillMaxWidth().then(handle.container).then(handle.gesture)) {
+                                cells.stack(item.stackId, Modifier.fillMaxWidth())
+                            }
+                        }
+                    }
                 }
             }
             if (isBlank) {
@@ -254,24 +291,39 @@ internal fun AppsGridContent(
  * takes the touch ([onTap]) and the cell's own semantics are replaced: TalkBack sees one
  * node, read as [label], whose only click is [onTap]. Outside edit mode the cell is untouched.
  *
- * Task 6 adds long-press and drag to the layer; this is the place.
+ * With a null [label] the cell keeps its own semantics (a folder, whose own click does what
+ * [onTap] does). With [drag] the cell is a drag source: a long press on the layer lifts it
+ * (Task 7). The drag gesture comes after the tap's, so it sees each event first and a lift
+ * swallows the release: a lifted item is never also tapped.
  */
 @Composable
-internal fun EditTapGuard(editMode: Boolean, label: String, onTap: () -> Unit, content: @Composable () -> Unit) {
+internal fun EditTapGuard(
+    editMode: Boolean,
+    label: String?,
+    onTap: () -> Unit,
+    drag: DragHandle? = null,
+    content: @Composable () -> Unit,
+) {
     if (!editMode) {
         content()
         return
     }
     val tap by rememberUpdatedState(onTap)
+    val semantics = if (label == null) Modifier else Modifier.clearAndSetSemantics {
+        contentDescription = label
+        onClick { tap(); true }
+    }
     Box(
-        modifier = Modifier.clearAndSetSemantics {
-            contentDescription = label
-            onClick { tap(); true }
-        },
+        modifier = (drag?.container ?: Modifier).then(semantics),
         contentAlignment = Alignment.Center,
     ) {
         content()
-        Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures(onTap = { tap() }) })
+        Box(
+            Modifier
+                .matchParentSize()
+                .pointerInput(Unit) { detectTapGestures(onTap = { tap() }) }
+                .then(drag?.gesture ?: Modifier),
+        )
     }
 }
 

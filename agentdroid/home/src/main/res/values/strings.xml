@@ -68,6 +68,7 @@
     <string name="home_stack_no_room">No room on this page</string>
 
     <!-- Grid and folders (plural: home_folder_a11y) -->
+    <string name="home_folder_default">Folder</string>
     <string name="home_folder_rename">Rename</string>
     <string name="home_folder_name">Folder name</string>
     <string name="home_take_out">Take out of folder</string>

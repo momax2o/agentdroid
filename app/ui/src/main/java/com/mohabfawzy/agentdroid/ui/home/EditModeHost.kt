@@ -29,7 +29,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -39,6 +41,8 @@ import com.mohabfawzy.agentdroid.glass.theme.GlassMotion
 import com.mohabfawzy.agentdroid.glass.theme.GlassTheme
 import com.mohabfawzy.agentdroid.home.ui.EditBottomBar
 import com.mohabfawzy.agentdroid.home.ui.EditTopBar
+import com.mohabfawzy.agentdroid.ui.home.edit.DragLayer
+import com.mohabfawzy.agentdroid.ui.home.edit.HomeDragState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import com.mohabfawzy.agentdroid.home.R as HomeR
@@ -123,9 +127,10 @@ private val EditPagerOutline = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f
  * appears around it. Stateful wrapper over [EditModeContent] for [controller].
  *
  * The four bottom-bar lambdas are the seams for the sheets (Widgets, Pages, Settings,
- * Wallpaper); [removeZoneActive] is the seam for dragging an item onto the top bar.
- * [insets] and [bottomClearance] keep the bars clear of the status bar and of Home's
- * own bottom chrome (dots and dock).
+ * Wallpaper). [drag] is Home's drag and drop (Task 7): while an item is dragged the top bar
+ * is its remove zone, and the [DragLayer] draws the lifted item. [insets] and
+ * [bottomClearance] keep the bars clear of the status bar and of Home's own bottom chrome
+ * (dots and dock).
  */
 @Composable
 fun EditModeHost(
@@ -136,6 +141,7 @@ fun EditModeHost(
     onPages: () -> Unit = {},
     onSettings: () -> Unit = {},
     removeZoneActive: Boolean = false,
+    drag: HomeDragState? = null,
     insets: PaddingValues = PaddingValues(0.dp),
     bottomClearance: Dp = 0.dp,
     onBottomBarHeight: (Dp) -> Unit = {},
@@ -145,6 +151,7 @@ fun EditModeHost(
         active = controller.active,
         onDone = controller::exit,
         removeZoneActive = removeZoneActive,
+        drag = drag,
         onWallpaper = onWallpaper,
         onWidgets = onWidgets,
         onPages = onPages,
@@ -170,6 +177,12 @@ fun EditModeHost(
  * The pager stays at one place in the tree, so its pages keep their state when edit
  * mode comes and goes. The scale is read only in the layer block, so animating it
  * recomposes nothing; the shape and outline are constants.
+ *
+ * **Dragging ([drag]):** the top bar turns into the remove zone while an item is lifted
+ * ([removeZoneActive] forces it too), and registers as the Remove target; the pager registers
+ * its drawn (shrunk) bounds, for the page under the finger and the edge flip. The [DragLayer]
+ * sits over everything here, and while a drag is live this whole layout is raised above its
+ * siblings (Home's bottom chrome), so an item dragged from or to the dock is drawn over it.
  */
 @Composable
 internal fun EditModeContent(
@@ -181,12 +194,14 @@ internal fun EditModeContent(
     onPages: () -> Unit,
     onSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    drag: HomeDragState? = null,
     insets: PaddingValues = PaddingValues(0.dp),
     bottomClearance: Dp = 0.dp,
     onBottomBarHeight: (Dp) -> Unit = {},
     pager: @Composable () -> Unit,
 ) {
     BackHandler(enabled = active, onBack = onDone)
+    val dragging = drag?.dragging == true
 
     val reduceMotion = GlassTheme.reduceMotion
     val scale by animateFloatAsState(
@@ -195,70 +210,77 @@ internal fun EditModeContent(
         label = "editPagerScale",
     )
 
-    Column(modifier.fillMaxSize()) {
-        AnimatedVisibility(
-            visible = active,
-            enter = expandVertically(GlassMotion.spatial(reduceMotion)) + fadeIn(GlassMotion.fade(reduceMotion)),
-            exit = shrinkVertically(GlassMotion.spatial(reduceMotion)) + fadeOut(GlassMotion.fade(reduceMotion)),
-        ) {
-            EditTopBar(
-                onDone = onDone,
-                removeZoneActive = removeZoneActive,
-                modifier = Modifier.padding(top = insets.calculateTopPadding()),
-            )
-        }
+    Box(modifier.fillMaxSize().zIndex(if (dragging) 1f else 0f)) {
+        Column(Modifier.fillMaxSize()) {
+            AnimatedVisibility(
+                visible = active,
+                enter = expandVertically(GlassMotion.spatial(reduceMotion)) + fadeIn(GlassMotion.fade(reduceMotion)),
+                exit = shrinkVertically(GlassMotion.spatial(reduceMotion)) + fadeOut(GlassMotion.fade(reduceMotion)),
+            ) {
+                EditTopBar(
+                    onDone = onDone,
+                    removeZoneActive = removeZoneActive || dragging,
+                    // The status bar above the bar is part of the zone: a generous target.
+                    modifier = Modifier
+                        .then(if (drag != null) Modifier.onPlaced { drag.removeZone = it } else Modifier)
+                        .padding(top = insets.calculateTopPadding()),
+                )
+            }
 
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            contentAlignment = Alignment.Center,
-        ) {
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        val s = scale
-                        scaleX = s
-                        scaleY = s
-                        shape = EditPagerShape
-                        clip = s < 1f
-                    }
-                    .then(if (active) Modifier.border(EditPagerOutline, EditPagerShape) else Modifier),
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentAlignment = Alignment.Center,
             ) {
-                pager()
-            }
-        }
-
-        AnimatedVisibility(
-            visible = active,
-            enter = expandVertically(GlassMotion.spatial(reduceMotion)) + fadeIn(GlassMotion.fade(reduceMotion)),
-            exit = shrinkVertically(GlassMotion.spatial(reduceMotion)) + fadeOut(GlassMotion.fade(reduceMotion)),
-        ) {
-            val density = LocalDensity.current
-            Column(
-                Modifier
-                    .onSizeChanged { onBottomBarHeight(with(density) { it.height.toDp() }) }
-                    .padding(bottom = bottomClearance),
-            ) {
-                EditBottomBar(
-                    onWallpaper = onWallpaper,
-                    onWidgets = onWidgets,
-                    onPages = onPages,
-                    onSettings = onSettings,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                )
-                BasicText(
-                    text = stringResource(HomeR.string.home_edit_hint),
-                    style = GlassTheme.typography.meta.copy(
-                        color = GlassTheme.colors.textSecondary,
-                        textAlign = TextAlign.Center,
-                    ),
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                )
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            val s = scale
+                            scaleX = s
+                            scaleY = s
+                            shape = EditPagerShape
+                            clip = s < 1f
+                        }
+                        .then(if (drag != null) Modifier.onPlaced { drag.pager = it } else Modifier)
+                        .then(if (active) Modifier.border(EditPagerOutline, EditPagerShape) else Modifier),
+                ) {
+                    pager()
+                }
+            }
+
+            AnimatedVisibility(
+                visible = active,
+                enter = expandVertically(GlassMotion.spatial(reduceMotion)) + fadeIn(GlassMotion.fade(reduceMotion)),
+                exit = shrinkVertically(GlassMotion.spatial(reduceMotion)) + fadeOut(GlassMotion.fade(reduceMotion)),
+            ) {
+                val density = LocalDensity.current
+                Column(
+                    Modifier
+                        .onSizeChanged { onBottomBarHeight(with(density) { it.height.toDp() }) }
+                        .padding(bottom = bottomClearance),
+                ) {
+                    EditBottomBar(
+                        onWallpaper = onWallpaper,
+                        onWidgets = onWidgets,
+                        onPages = onPages,
+                        onSettings = onSettings,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                    BasicText(
+                        text = stringResource(HomeR.string.home_edit_hint),
+                        style = GlassTheme.typography.meta.copy(
+                            color = GlassTheme.colors.textSecondary,
+                            textAlign = TextAlign.Center,
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                    )
+                }
             }
         }
+        if (active && drag != null) DragLayer(drag)
     }
 }
