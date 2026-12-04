@@ -13,7 +13,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.border
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.Color
+import com.mohabfawzy.agentdroid.glass.theme.GlassTheme
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -53,7 +56,6 @@ import de.mm20.launcher2.ui.launcher.search.unitconverter.UnitConverterResults
 import de.mm20.launcher2.ui.launcher.sheets.HiddenItemsSheet
 import de.mm20.launcher2.ui.launcher.sheets.LocalBottomSheetManager
 import de.mm20.launcher2.ui.locals.LocalGridSettings
-import de.mm20.launcher2.ui.theme.transparency.transparency
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.zip
@@ -355,14 +357,20 @@ fun LazyListScope.SingleResult(
 ) {
     if (content == null) return
     item {
+        val inner = GlassTheme.shapes.inner
         LauncherCard(
             modifier = Modifier
                 .padding(
                     horizontal = 8.dp,
                     vertical = 4.dp,
+                )
+                .then(
+                    // The highlight: a W 0.07 fill and a 1dp W 0.08 outline on the inner shape.
+                    if (highlight) Modifier.border(1.dp, Color.White.copy(alpha = 0.08f), inner)
+                    else Modifier
                 ),
-            color = if (highlight) MaterialTheme.colorScheme.secondaryContainer
-            else MaterialTheme.colorScheme.surface.copy(MaterialTheme.transparency.surface)
+            shape = if (highlight) inner else GlassTheme.shapes.card,
+            color = if (highlight) Color.White.copy(alpha = 0.07f) else Color.Unspecified,
         ) {
             content()
         }

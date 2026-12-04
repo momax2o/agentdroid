@@ -24,13 +24,16 @@ import com.mohabfawzy.agentdroid.glass.theme.GlassColors
  * gradient is the glass. Everything is drawn inside one `drawWithCache`, so
  * nothing allocates per frame.
  *
- * Callers that need to fade the surface pass `colors.copy(...)` with scaled
- * alphas.
+ * [alpha] fades the face (gradient, outline, highlight). It is read only in the
+ * draw phase, so an animated fade repaints without rebuilding anything. The
+ * shadow is not faded: [shadow] is a plain switch, so pass it from the target
+ * state, not from the animated value.
  */
 fun Modifier.glassSurface(
     shape: Shape,
     colors: GlassColors,
     shadow: Boolean = true,
+    alpha: () -> Float = FullAlpha,
 ): Modifier {
     val base = if (shadow) {
         // The mockup's 0 8px 20px -8px rgba(0,0,0,.6), scaled by 1.6 for dp.
@@ -53,6 +56,7 @@ fun Modifier.glassSurface(
         bottom = colors.glassBottom,
         outline = colors.glassOutline,
         highlight = colors.glassHighlight,
+        alpha = alpha,
     )
 }
 

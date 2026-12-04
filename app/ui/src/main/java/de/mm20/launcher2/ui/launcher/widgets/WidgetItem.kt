@@ -2,7 +2,6 @@ package de.mm20.launcher2.ui.launcher.widgets
 
 import android.appwidget.AppWidgetManager
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.gestures.DraggableState
 import androidx.compose.foundation.gestures.Orientation
@@ -63,17 +62,20 @@ fun WidgetItem(
     var configure by rememberSaveable { mutableStateOf(false) }
 
     var isDragged by remember { mutableStateOf(false) }
-    val elevation by animateDpAsState(if (isDragged) 8.dp else 0.dp)
 
-    val backgroundOpacity by animateFloatAsState(
-        if (widget is AppWidget && !widget.config.background && !editMode) 0f else MaterialTheme.transparency.surface,
+    // Widgets with their background turned off stay clear. The fade is read
+    // while drawing, so it does not recompose the widget or rebuild the glass.
+    val targetOpacity =
+        if (widget is AppWidget && !widget.config.background && !editMode) 0f else MaterialTheme.transparency.surface
+    val backgroundOpacity = animateFloatAsState(
+        targetOpacity,
         label = "widgetCardBackgroundOpacity",
     )
 
     LauncherCard(
         modifier = modifier.zIndex(if (isDragged) 1f else 0f),
-        elevation = elevation,
-        backgroundOpacity = backgroundOpacity,
+        backgroundOpacity = { backgroundOpacity.value },
+        shadow = targetOpacity == 1f,
     ) {
         Column {
             AnimatedVisibility(editMode) {
