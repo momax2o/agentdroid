@@ -345,7 +345,7 @@ class HomePagerTest {
                         onOpenDrawer = {},
                         pageContent = { page, _ -> Box(Modifier.fillMaxSize()) { Text("content ${page.label}") } },
                         dock = { Box(Modifier.size(48.dp)) },
-                        pagerHost = { pager -> EditModeHost(editMode) { pager() } },
+                        pagerHost = { pager, _, _ -> EditModeHost(editMode) { pager() } },
                         undoHost = { clearance -> UndoHost(clearance, now = { clock }) },
                     )
                 }

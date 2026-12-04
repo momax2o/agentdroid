@@ -33,6 +33,8 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import com.mohabfawzy.agentdroid.home.R as HomeR
+import com.mohabfawzy.agentdroid.ui.home.LocalHomeMenuActions
 import de.mm20.launcher2.ui.R
 import de.mm20.launcher2.ui.settings.SettingsActivity
 
@@ -42,6 +44,8 @@ fun RowScope.SearchBarMenu(
     onInputClear: () -> Unit,
 ) {
     val context = LocalContext.current
+    // R6: the tap alternatives to Home's gestures, only in launcher mode (null elsewhere).
+    val homeActions = LocalHomeMenuActions.current
     var showOverflowMenu by remember { mutableStateOf(false) }
     val rightIcon = AnimatedImageVector.animatedVectorResource(R.drawable.anim_ic_menu_clear)
 
@@ -72,8 +76,43 @@ fun RowScope.SearchBarMenu(
                     .verticalScroll(rememberScrollState())
                     .align(Alignment.Start)
             ) {
+                if (homeActions != null) {
+                    DropdownMenuItem(
+                        shape = MenuDefaults.leadingItemShape,
+                        onClick = {
+                            showOverflowMenu = false
+                            homeActions.editHome()
+                        },
+                        text = { Text(stringResource(HomeR.string.home_action_edit)) },
+                        leadingIcon = {
+                            Icon(painterResource(R.drawable.edit_24px), contentDescription = null)
+                        }
+                    )
+                    DropdownMenuItem(
+                        shape = MenuDefaults.middleItemShape,
+                        onClick = {
+                            showOverflowMenu = false
+                            homeActions.openNotifications()
+                        },
+                        text = { Text(stringResource(HomeR.string.home_action_notifications)) },
+                        leadingIcon = {
+                            Icon(painterResource(R.drawable.notifications_24px), contentDescription = null)
+                        }
+                    )
+                    DropdownMenuItem(
+                        shape = MenuDefaults.middleItemShape,
+                        onClick = {
+                            showOverflowMenu = false
+                            homeActions.lockScreen()
+                        },
+                        text = { Text(stringResource(HomeR.string.home_action_lock)) },
+                        leadingIcon = {
+                            Icon(painterResource(R.drawable.lock_24px), contentDescription = null)
+                        }
+                    )
+                }
                 DropdownMenuItem(
-                    shape = MenuDefaults.leadingItemShape,
+                    shape = if (homeActions != null) MenuDefaults.middleItemShape else MenuDefaults.leadingItemShape,
                     onClick = {
                         context.startActivity(
                             Intent.createChooser(

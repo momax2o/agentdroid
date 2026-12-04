@@ -48,16 +48,12 @@ import com.mohabfawzy.agentdroid.glass.theme.GlassTheme
 import com.mohabfawzy.agentdroid.home.layout.moveToday
 import com.mohabfawzy.agentdroid.home.ui.ConsumeHorizontalScroll
 import com.mohabfawzy.agentdroid.home.ui.StackDots
-import de.mm20.launcher2.ui.base.LocalAppWidgetHost
 import de.mm20.launcher2.ui.launcher.sheets.WidgetPickerSheet
 import de.mm20.launcher2.ui.launcher.widgets.WidgetItem
 import de.mm20.launcher2.widgets.AppWidget
 import de.mm20.launcher2.widgets.Widget
 import java.util.UUID
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import com.mohabfawzy.agentdroid.data.HomeItem
 import com.mohabfawzy.agentdroid.home.R as HomeR
 
 /** Where a widget stack sits: on Today (full width) or in a Your apps grid. */
@@ -93,10 +89,8 @@ fun WidgetStackSlot(stackId: String, editMode: Boolean, placement: StackPlacemen
     val vm: WidgetStackVM = viewModel(key = "widget-stack-$stackId", factory = WidgetStackVM.Factory(stackId))
     val widgets by vm.widgets.collectAsState()
     val hidden = LocalHiddenKeys.current
-    val queue = LocalUndoQueue.current
-    val timeout = LocalUndoTimeoutMillis.current
+    val removal = LocalRemovalActions.current
     val homeVM = LocalHomeVM.current
-    val appWidgetHost = LocalAppWidgetHost.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -107,38 +101,21 @@ fun WidgetStackSlot(stackId: String, editMode: Boolean, placement: StackPlacemen
 
     val visible = remember(widgets, hidden) { widgets.filter { it.id.toString() !in hidden } }
     val currentWidget = currentWidgetOf(visible, currentId)
-    val deletion = remember(vm, appWidgetHost) { vm.deletion(appWidgetHost::deleteAppWidgetId) }
     val removedLabel = stringResource(HomeR.string.home_undo_removed, currentWidget?.getLabel(context).orEmpty())
     val stackRemovedLabel = stringResource(
         HomeR.string.home_undo_removed,
         if (visible.size == 1) currentWidget?.getLabel(context).orEmpty() else stringResource(HomeR.string.home_stack_name),
     )
 
+    // Every removal is one held action in RemovalActions (R20): hidden now, deleted at commit.
     fun removeStack(label: String) {
-        val ids = widgets.mapTo(HashSet()) { it.id.toString() } + stackId
-        scope.launch {
-            withContext(NonCancellable) {
-                queue.offer(label, timeout, ids) {
-                    homeVM.updateLayout { layout ->
-                        val entries = layout.grid.filter { (it.item as? HomeItem.Stack)?.stackId == stackId }
-                        entries.fold(layout.copy(today = layout.today - stackId)) { l, e ->
-                            l.copy(grid = l.grid.filterNot { it.id == e.id })
-                        }
-                    }
-                    deletion.deleteStack(stackId)
-                }
-            }
-        }
+        scope.launch { removal.removeStack(stackId, label) }
     }
 
     fun removeWidget(widget: Widget, label: String) {
         // The last widget of a stack takes the stack with it: an empty stack draws nothing.
         if (visible.size < 2) return removeStack(label)
-        scope.launch {
-            withContext(NonCancellable) {
-                queue.offer(label, timeout, setOf(widget.id.toString())) { deletion.deleteWidget(widget) }
-            }
-        }
+        scope.launch { removal.removeWidget(stackId, widget, label) }
     }
 
     val minHeight = remember(widgets) {

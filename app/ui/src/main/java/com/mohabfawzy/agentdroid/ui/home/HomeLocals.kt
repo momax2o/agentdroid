@@ -7,6 +7,7 @@ import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.mohabfawzy.agentdroid.home.undo.UndoQueue
+import com.mohabfawzy.agentdroid.ui.home.edit.RemovalActions
 import com.mohabfawzy.agentdroid.home.undo.undoTimeoutMillis
 
 /** The edit-mode controller of the Home on screen. */
@@ -20,6 +21,10 @@ val LocalHomeVM: ProvidableCompositionLocal<HomeVM> =
 /** One undo queue per [HomeComponent]. */
 val LocalUndoQueue: ProvidableCompositionLocal<UndoQueue> =
     staticCompositionLocalOf { error("No UndoQueue provided: compose inside HomeComponent") }
+
+/** Every removal on Home, as one held action on [LocalUndoQueue]. */
+val LocalRemovalActions: ProvidableCompositionLocal<RemovalActions> =
+    staticCompositionLocalOf { error("No RemovalActions provided: compose inside HomeComponent") }
 
 /**
  * What the held undo offer hides right now (`UndoQueue.current.hiddenKeys`):

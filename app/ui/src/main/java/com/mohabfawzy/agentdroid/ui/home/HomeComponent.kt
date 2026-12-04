@@ -44,15 +44,18 @@ import com.mohabfawzy.agentdroid.data.PageKind
 import com.mohabfawzy.agentdroid.home.layout.DockLayout
 import com.mohabfawzy.agentdroid.home.seams.OrbController
 import com.mohabfawzy.agentdroid.home.undo.UndoQueue
+import com.mohabfawzy.agentdroid.ui.home.edit.RemovalActions
 import de.mm20.launcher2.globalactions.GlobalActionsService
 import de.mm20.launcher2.permissions.PermissionGroup
 import de.mm20.launcher2.permissions.PermissionsManager
 import de.mm20.launcher2.preferences.GestureAction
+import de.mm20.launcher2.ui.base.LocalAppWidgetHost
 import de.mm20.launcher2.ui.launcher.scaffold.Gesture
 import de.mm20.launcher2.ui.launcher.scaffold.LauncherScaffoldState
 import de.mm20.launcher2.ui.launcher.scaffold.components.ScaffoldComponent
 import de.mm20.launcher2.ui.launcher.search.SearchVM
 import de.mm20.launcher2.ui.launcher.sheets.LauncherBottomSheetManager
+import de.mm20.launcher2.widgets.WidgetRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -77,6 +80,7 @@ internal class HomeComponent : ScaffoldComponent(), KoinComponent {
     private val permissions: PermissionsManager by inject()
     private val orb: OrbController by inject()
     private val appContext: Context by inject()
+    private val widgetRepository: WidgetRepository by inject()
 
     override val drawBackground: Boolean = false
     override val showSearchBar: Boolean = false
@@ -249,6 +253,16 @@ internal class HomeComponent : ScaffoldComponent(), KoinComponent {
 
         val pending by undoQueue.current.collectAsState()
         val undoTimeout = remember(context) { homeUndoTimeoutMillis(context) }
+        val appWidgetHost = LocalAppWidgetHost.current
+        val removal = remember(vm, appWidgetHost, undoTimeout) {
+            RemovalActions(
+                undo = undoQueue,
+                timeoutMillis = undoTimeout,
+                updateLayout = vm::applyLayout,
+                deletion = WidgetDeletion(widgetRepository, appWidgetHost::deleteAppWidgetId),
+            )
+        }
+        val hiddenKeys = pending?.hiddenKeys ?: emptySet()
         val orbMode by orb.mode.collectAsState()
         val orbDescription = stringResource(orb.contentDescription)
 
@@ -268,7 +282,8 @@ internal class HomeComponent : ScaffoldComponent(), KoinComponent {
             LocalHomeVM provides vm,
             LocalEditMode provides edit,
             LocalUndoQueue provides undoQueue,
-            LocalHiddenKeys provides (pending?.hiddenKeys ?: emptySet()),
+            LocalRemovalActions provides removal,
+            LocalHiddenKeys provides hiddenKeys,
             LocalUndoTimeoutMillis provides undoTimeout,
         ) {
             HomeShell(
@@ -277,7 +292,11 @@ internal class HomeComponent : ScaffoldComponent(), KoinComponent {
                 insets = insets,
                 onOpenDrawer = dockActions.onOpenDrawer,
                 modifier = modifier,
-                pagerHost = { pager -> EditModeHost(edit) { pager() } },
+                editing = edit.active,
+                pagerHost = { pager, hostInsets, clearance ->
+                    // Task 6b wires onWallpaper, onWidgets, onPages and onSettings to the sheets.
+                    EditModeHost(edit, insets = hostInsets, bottomClearance = clearance) { pager() }
+                },
                 pageContent = { page, padding ->
                     val density = LocalDensity.current
                     val direction = LocalLayoutDirection.current
@@ -336,7 +355,8 @@ internal class HomeComponent : ScaffoldComponent(), KoinComponent {
                         onPointerDownChange = { dockPointerDown = it },
                         slot = { position ->
                             DockSlot(
-                                item = ui.resolved.dock[position],
+                                // A slot emptied by a held removal shows empty until Undo or the commit.
+                                item = if ("dock:$position" in hiddenKeys) null else ui.resolved.dock[position],
                                 editMode = edit.active,
                                 // Task 6 opens the Replace sheet here.
                                 onChooseEmpty = {},

@@ -187,6 +187,9 @@ class HomeVM : ViewModel(), KoinComponent {
         }
     }
 
+    /** Writes the layout and returns when it is stored: for undo commits, which delete rows next. */
+    suspend fun applyLayout(transform: (HomeLayout) -> HomeLayout) = prefs.updateLayout(transform)
+
     fun updateLayout(transform: (HomeLayout) -> HomeLayout) {
         viewModelScope.launch { prefs.updateLayout(transform) }
     }

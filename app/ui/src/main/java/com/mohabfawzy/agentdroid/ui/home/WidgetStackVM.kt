@@ -41,6 +41,12 @@ class WidgetDeletion(
         if (widget is AppWidget) deleteAppWidgetId(widget.config.widgetId)
     }
 
+    /** The IDs of the widgets under [stackId], as the undo queue's hidden keys name them. */
+    suspend fun widgetIds(stackId: String): List<String> {
+        val parent = parentOf(stackId) ?: return emptyList()
+        return repository.get(parent).first().map { it.id.toString() }
+    }
+
     /** Deletes every widget that has [stackId] as its parent, the same way. */
     suspend fun deleteStack(stackId: String) {
         val parent = parentOf(stackId) ?: return

@@ -106,7 +106,8 @@ fun HomePagerContent(
  * Home's root: the pager, then the bottom chrome over it, then the named slots
  * later tasks fill, in this z-order:
  *
- * 1. the pager, inside [pagerHost] (edit mode wraps it)
+ * 1. the pager, inside [pagerHost] (edit mode wraps it; it is told the insets and how much
+ *    of the bottom the chrome covers, so its bars stay clear of both)
  * 2. the bottom chrome: fade, page dots with the Apps-and-search button, [dock]
  * 3. [sheetHosts] (Task 6's sheets)
  * 4. [undoHost] (the Undo toast; it is told how far to stay clear of the bottom)
@@ -126,7 +127,9 @@ internal fun HomeShell(
     pageContent: @Composable (page: HomePage, contentPadding: PaddingValues) -> Unit,
     dock: @Composable () -> Unit,
     modifier: Modifier = Modifier,
-    pagerHost: @Composable (pager: @Composable () -> Unit) -> Unit = { it() },
+    editing: Boolean = false,
+    pagerHost: @Composable (pager: @Composable () -> Unit, insets: PaddingValues, bottomClearance: Dp) -> Unit =
+        { pager, _, _ -> pager() },
     sheetHosts: @Composable BoxScope.() -> Unit = {},
     undoHost: @Composable BoxScope.(bottomClearance: Dp) -> Unit = {},
     aiOverlay: @Composable BoxScope.() -> Unit = {},
@@ -147,17 +150,23 @@ internal fun HomeShell(
     val top = insets.calculateTopPadding()
     val insetBottom = insets.calculateBottomPadding()
     val chromeBottom = max(with(density) { chromeHeight.toDp() }, insetBottom)
-    val pagePadding = PaddingValues(start = start, top = top, end = end, bottom = chromeBottom)
+    // While editing, the pager sits between the edit bars (which keep clear of the status bar
+    // and of the chrome), so the pages need no top or bottom padding of their own.
+    val pagePadding =
+        if (editing) PaddingValues(start = start, end = end)
+        else PaddingValues(start = start, top = top, end = end, bottom = chromeBottom)
     // Agents has no chrome: its Tell bar sits on the system insets (and the keyboard).
-    val agentsPadding = PaddingValues(start = start, top = top, end = end, bottom = insetBottom)
+    val agentsPadding =
+        if (editing) PaddingValues(start = start, end = end)
+        else PaddingValues(start = start, top = top, end = end, bottom = insetBottom)
 
     Box(modifier.fillMaxSize()) {
         // 1. The pager.
-        pagerHost {
+        pagerHost({
             HomePagerContent(pages, controller) { page ->
                 pageContent(page, if (page.ref.kind == PageKind.Agents) agentsPadding else pagePadding)
             }
-        }
+        }, insets, chromeBottom)
 
         // 2. The bottom chrome.
         if (!chromeGone) {
