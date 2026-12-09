@@ -128,6 +128,10 @@
     <string name="home_settings_ai_summary">Off: a plain Home with a clock and no AI anywhere</string>
     <string name="home_settings_dock">Dock size</string>
     <string name="home_settings_dock_n">%1$d apps</string>
+    <string name="home_settings_drawer_view">Drawer view</string>
+    <string name="home_settings_drawer_view_grid">A–Z grid</string>
+    <string name="home_settings_drawer_view_dense">Dense grid</string>
+    <string name="home_settings_drawer_view_list">A–Z list</string>
     <string name="home_settings_keyboard">Open keyboard with the drawer</string>
     <string name="home_settings_all">All settings</string>
     <string name="home_wallpaper_dot_field">Dot field</string>

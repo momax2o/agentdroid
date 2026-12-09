@@ -50,6 +50,10 @@ private const val MaxFontScale = 1.0f
  * jump: [onLetter] is called when the finger lands on a different letter than the
  * last call. The strip is hidden from TalkBack (R25): the headers are headings.
  *
+ * On a strip too short for every letter at 16dp (a phone in landscape) it draws only as many
+ * letters as fit, spread evenly, but a finger still reaches every letter: the strip maps the
+ * touch across all of them.
+ *
  * Set in the Glass text face (Host Grotesk), not Doto, because it is a control
  * (F30): [selected] is bold and the primary text colour, never red.
  *
@@ -85,9 +89,20 @@ fun LetterScrubber(
                 .testTag(LetterScrubberTag)
                 .clearAndSetSemantics {},
         ) {
-            val slot = maxOf(MinLetterHeight, maxHeight / letters.size)
+            // How many letters are drawn: all of them, or what fits at 16dp when the strip is short.
+            val shown = remember(letters, maxHeight) {
+                val fit = (maxHeight / MinLetterHeight).toInt().coerceAtLeast(1)
+                if (fit >= letters.size) letters else List(fit) { letters[it * letters.size / fit] }
+            }
+            val slot = maxOf(MinLetterHeight, maxHeight / shown.size)
             val slotPx = with(LocalDensity.current) { slot.toPx() }
+            // The selected letter, or the drawn one standing in for it when it is not drawn.
+            val highlighted = remember(letters, shown, selected) {
+                val at = letters.indexOf(selected)
+                if (at < 0 || shown.size == letters.size) selected else shown[at * shown.size / letters.size]
+            }
             val currentLetters by rememberUpdatedState(letters)
+            val currentShownCount by rememberUpdatedState(shown.size)
             val currentOnLetter by rememberUpdatedState(onLetter)
 
             Column(
@@ -98,7 +113,9 @@ fun LetterScrubber(
                             var last: String? = null
                             fun touch(y: Float) {
                                 val list = currentLetters
-                                val letter = list[(y / slotPx).toInt().coerceIn(0, list.lastIndex)]
+                                // Across the whole strip, so a short strip still reaches every letter.
+                                val at = (y / (slotPx * currentShownCount) * list.size).toInt()
+                                val letter = list[at.coerceIn(0, list.lastIndex)]
                                 if (letter != last) {
                                     last = letter
                                     currentOnLetter(letter)
@@ -119,7 +136,7 @@ fun LetterScrubber(
                         }
                     },
             ) {
-                for (letter in letters) {
+                for (letter in shown) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -128,7 +145,7 @@ fun LetterScrubber(
                     ) {
                         Text(
                             text = letter,
-                            style = if (letter == selected) chosen else plain,
+                            style = if (letter == highlighted) chosen else plain,
                             textAlign = TextAlign.Center,
                             maxLines = 1,
                             softWrap = false,

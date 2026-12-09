@@ -22,6 +22,8 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
@@ -40,6 +42,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import com.mohabfawzy.agentdroid.data.AgentdroidData
 import com.mohabfawzy.agentdroid.data.AgentdroidPrefs
+import com.mohabfawzy.agentdroid.data.DrawerView
 import com.mohabfawzy.agentdroid.data.GridEntry
 import com.mohabfawzy.agentdroid.data.HomeItem
 import com.mohabfawzy.agentdroid.data.HomeLayout
@@ -72,6 +75,7 @@ import com.mohabfawzy.agentdroid.ui.home.edit.ReplaceSheetContent
 import com.mohabfawzy.agentdroid.ui.home.edit.SettingsAiTag
 import com.mohabfawzy.agentdroid.ui.home.edit.SettingsClaudeTag
 import com.mohabfawzy.agentdroid.ui.home.edit.SettingsDockTagPrefix
+import com.mohabfawzy.agentdroid.ui.home.edit.SettingsDrawerTagPrefix
 import com.mohabfawzy.agentdroid.ui.home.edit.SettingsKeyboardTag
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -346,6 +350,35 @@ class EditModeTest {
         assertEquals(5, runBlocking { store.data.first() }.settings.dockSize)
         rule.onNodeWithTag(SettingsKeyboardTag).performClick()
         assertTrue("the keyboard switch goes to upstream's setting", keyboard)
+    }
+
+    @Test
+    fun drawerViewPickerStartsOnTheGridAndWritesTheChoice() {
+        val store = storeOf(HomeSettings())
+        rule.setContent {
+            GlassTheme(reduceMotion = true) {
+                HomeSettingsSheet(
+                    prefs = AgentdroidPrefs(store),
+                    openKeyboard = false,
+                    onOpenKeyboardChange = {},
+                    onAllSettings = {},
+                    onDismiss = {},
+                )
+            }
+        }
+        rule.waitForIdle()
+        rule.onNodeWithText("Drawer view").assertExists()
+        rule.onNodeWithTag(SettingsDrawerTagPrefix + DrawerView.Grid.name).assertIsOn()
+        rule.onNodeWithTag(SettingsDrawerTagPrefix + DrawerView.List.name).assertIsOff()
+
+        rule.onNodeWithTag(SettingsDrawerTagPrefix + DrawerView.Dense.name).performClick()
+        rule.waitForIdle()
+        assertEquals(DrawerView.Dense, runBlocking { store.data.first() }.settings.drawerView)
+        rule.onNodeWithTag(SettingsDrawerTagPrefix + DrawerView.Dense.name).assertIsOn()
+
+        rule.onNodeWithTag(SettingsDrawerTagPrefix + DrawerView.List.name).performClick()
+        rule.waitForIdle()
+        assertEquals(DrawerView.List, runBlocking { store.data.first() }.settings.drawerView)
     }
 
     private val apps = listOf("Calendar", "Camera", "Clock", "Maps", "Notes").map {

@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.mohabfawzy.agentdroid.data.DrawerView
 import com.mohabfawzy.agentdroid.glass.theme.GlassTheme
 import com.mohabfawzy.agentdroid.home.R as HomeR
 import com.mohabfawzy.agentdroid.home.drawer.AlphabetIndex
@@ -73,19 +74,29 @@ fun PaddingValues.withTrailingGutter(extra: Dp = DrawerScrubberGutter): PaddingV
  * ([withTrailingGutter]) that keeps icons clear of the scrubber. [apps] must be grouped by letter, in the
  * order [sections] were built from (see `AlphabetIndex.sortedForSections`).
  *
- * @param itemContent draws one app. Upstream's `GridItem` by default; the
+ * @param view the owner's drawer view. Grid and Dense draw [itemContent] in `columns` per row
+ *   (the caller sizes the icons, see [forDrawerView]); List draws [listContent], one per row.
+ *   The For now block is the same row of icons in every view.
+ * @param itemContent draws one app as an icon. Upstream's `GridItem` by default; the
  *   `Application` is also the key the item's menu works on.
+ * @param listContent draws one app as a list row. Upstream's `ListItem` by default, with at most
+ *   one app's details (the long-press menu) open, tracked by [detailsKey] and [onDetailsKey].
  */
 fun LazyListScope.DrawerSections(
     forNow: List<SavableSearchable>,
     apps: List<Application>,
     sections: List<AlphabetSection>,
     columns: Int,
+    view: DrawerView = DrawerView.Grid,
+    detailsKey: String? = null,
+    onDetailsKey: (String?) -> Unit = {},
     itemContent: @Composable (SavableSearchable) -> Unit = { item ->
         GridItem(item = item, showLabels = LocalGridSettings.current.showLabels)
     },
+    listContent: @Composable (Application) -> Unit = { app -> DrawerListItem(app, detailsKey, onDetailsKey) },
 ) {
-    val perRow = columns.coerceAtLeast(1)
+    // The list view is one app per row whatever `columns` says; its sections are built with 1.
+    val perRow = if (view == DrawerView.List) 1 else columns.coerceAtLeast(1)
 
     if (forNow.isNotEmpty()) {
         item(key = ForNowKey, contentType = "for-now") {
@@ -110,7 +121,9 @@ fun LazyListScope.DrawerSections(
                 for (column in 0 until perRow) {
                     val index = from + column
                     Box(modifier = Modifier.weight(1f)) {
-                        if (index <= section.itemRange.last) itemContent(apps[index])
+                        if (index <= section.itemRange.last) {
+                            if (view == DrawerView.List) listContent(apps[index]) else itemContent(apps[index])
+                        }
                     }
                 }
             }

@@ -182,6 +182,30 @@ class AgentdroidPrefsTest {
     }
 
     @Test
+    fun drawerViewDefaultsToTheAzGrid() = runBlocking {
+        assertEquals(DrawerView.Grid, HomeSettings().drawerView)
+        // An old file with no drawerView key keeps today's drawer.
+        file.writeText("""{"settings":{"dockSize":5}}""")
+        assertEquals(DrawerView.Grid, AgentdroidPrefs.forFile(file, newScope()).settings.first().drawerView)
+    }
+
+    @Test
+    fun drawerViewPersistsAndLeavesOtherSettingsAlone() = runBlocking {
+        // In memory: the choice reaches the flow and changes nothing else.
+        val fake = AgentdroidPrefs(FakeStore())
+        for (view in DrawerView.entries) {
+            fake.updateSettings { it.copy(drawerView = view) }
+            assertEquals(view, fake.settings.first().drawerView)
+        }
+        assertEquals(HomeSettings(drawerView = DrawerView.entries.last()), fake.settings.first())
+
+        // On disk: one write, then a fresh store reads it back.
+        AgentdroidPrefs.forFile(file, newScope()).updateSettings { it.copy(drawerView = DrawerView.Dense) }
+        closeAll()
+        assertEquals(DrawerView.Dense, AgentdroidPrefs.forFile(file, newScope()).settings.first().drawerView)
+    }
+
+    @Test
     fun pageKeyIsStableAndDistinct() {
         val refs = DefaultPages + PageRef(PageKind.Apps, 1)
         assertEquals(refs.size, refs.map { it.key }.toSet().size)

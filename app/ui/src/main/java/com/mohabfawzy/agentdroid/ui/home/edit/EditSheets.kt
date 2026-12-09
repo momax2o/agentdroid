@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.mohabfawzy.agentdroid.data.AgentdroidPrefs
+import com.mohabfawzy.agentdroid.data.DrawerView
 import com.mohabfawzy.agentdroid.data.HomeSettings
 import com.mohabfawzy.agentdroid.data.PageKind
 import com.mohabfawzy.agentdroid.data.PageRef
@@ -92,6 +93,7 @@ const val SettingsClaudeTag = "settings_claude"
 const val SettingsKeyboardTag = "settings_keyboard"
 const val SettingsAllTag = "settings_all"
 const val SettingsDockTagPrefix = "settings_dock_"
+const val SettingsDrawerTagPrefix = "settings_drawer_"
 
 /** Test tags of the Wallpaper sheet. */
 const val WallpaperDotFieldTag = "wallpaper_dot_field"
@@ -422,6 +424,7 @@ fun HomeSettingsSheet(
             openKeyboard = openKeyboard,
             onAiChange = { scope.launch { prefs.setAiEnabled(it) } },
             onDockSize = { size -> scope.launch { prefs.updateSettings { it.copy(dockSize = size) } } },
+            onDrawerView = { view -> scope.launch { prefs.updateSettings { it.copy(drawerView = view) } } },
             onOpenKeyboardChange = onOpenKeyboardChange,
             onAllSettings = onAllSettings,
             onClaudeSettings = { context.startActivity(Intent(context, AiSettingsActivity::class.java)) },
@@ -436,6 +439,7 @@ internal fun HomeSettingsSheetContent(
     openKeyboard: Boolean,
     onAiChange: (Boolean) -> Unit,
     onDockSize: (Int) -> Unit,
+    onDrawerView: (DrawerView) -> Unit,
     onOpenKeyboardChange: (Boolean) -> Unit,
     onAllSettings: () -> Unit,
     onClaudeSettings: () -> Unit = {},
@@ -474,6 +478,27 @@ internal fun HomeSettingsSheetContent(
                     selected = settings.dockSize == size,
                     onClick = { onDockSize(size) },
                     modifier = Modifier.testTag(SettingsDockTagPrefix + size),
+                )
+            }
+        }
+        BasicText(
+            text = stringResource(HomeR.string.home_settings_drawer_view),
+            style = GlassTheme.typography.body,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (view in DrawerView.entries) {
+                GlassChip(
+                    text = stringResource(
+                        when (view) {
+                            DrawerView.Grid -> HomeR.string.home_settings_drawer_view_grid
+                            DrawerView.Dense -> HomeR.string.home_settings_drawer_view_dense
+                            DrawerView.List -> HomeR.string.home_settings_drawer_view_list
+                        },
+                    ),
+                    selected = settings.drawerView == view,
+                    onClick = { onDrawerView(view) },
+                    modifier = Modifier.testTag(SettingsDrawerTagPrefix + view.name),
                 )
             }
         }

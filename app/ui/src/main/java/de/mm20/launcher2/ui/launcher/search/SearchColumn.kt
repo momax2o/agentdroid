@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import com.mohabfawzy.agentdroid.glass.theme.GlassTheme
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
@@ -38,6 +39,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.mohabfawzy.agentdroid.data.DrawerView
 import com.mohabfawzy.agentdroid.home.drawer.AlphabetIndex
 import com.mohabfawzy.agentdroid.ui.drawer.DrawerScrubberOverlay
 import com.mohabfawzy.agentdroid.ui.drawer.DrawerSections
@@ -45,6 +47,8 @@ import com.mohabfawzy.agentdroid.ui.drawer.drawerForNow
 import com.mohabfawzy.agentdroid.ui.drawer.drawerProfileTabs
 import com.mohabfawzy.agentdroid.ui.drawer.drawerSelectedTab
 import com.mohabfawzy.agentdroid.ui.drawer.drawerTabApps
+import com.mohabfawzy.agentdroid.ui.drawer.forDrawerView
+import com.mohabfawzy.agentdroid.ui.drawer.rememberDrawerView
 import com.mohabfawzy.agentdroid.ui.drawer.withTrailingGutter
 import de.mm20.launcher2.profiles.Profile
 import de.mm20.launcher2.search.AppShortcut
@@ -83,8 +87,12 @@ fun SearchColumn(
     drawerLayout: Boolean = false,
 ) {
 
-    val columns = LocalGridSettings.current.columnCount
-    val showList = LocalGridSettings.current.showList
+    // Agentdroid: the drawer's view (A-Z grid, dense grid, A-Z list) sets its own grid numbers.
+    val drawerView = rememberDrawerView()
+    val ownerGrid = LocalGridSettings.current
+    val drawerGrid = remember(ownerGrid, drawerView) { ownerGrid.forDrawerView(drawerView) }
+    val columns = if (drawerLayout) drawerGrid.columnCount else ownerGrid.columnCount
+    val showList = ownerGrid.showList
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
@@ -149,6 +157,7 @@ fun SearchColumn(
     }
     val drawerTabs = remember(drawerVisibleProfiles) { drawerProfileTabs(drawerVisibleProfiles) }
 
+    var drawerDetailsKey: String? by remember { mutableStateOf(null) }
     var selectedAppProfileIndex by remember { mutableIntStateOf(-1) }
     var selectedAppIndex: Int by remember(query) { mutableIntStateOf(-1) }
     var selectedContactIndex: Int by remember(query) { mutableIntStateOf(-1) }
@@ -209,6 +218,9 @@ fun SearchColumn(
                 )
             }
         } else {
+            CompositionLocalProvider(
+                LocalGridSettings provides if (drawerMode) drawerGrid else ownerGrid,
+            ) {
             LazyColumn(
                 state = state,
                 userScrollEnabled = userScrollEnabled,
@@ -221,6 +233,9 @@ fun SearchColumn(
                         apps = drawerApps,
                         sections = drawerSections,
                         columns = columns,
+                        view = drawerView,
+                        detailsKey = drawerDetailsKey,
+                        onDetailsKey = { drawerDetailsKey = it },
                     )
                     if (drawerTabs.isNotEmpty()) {
                         val selectedTab = drawerSelectedTab(drawerTabs, drawerVisibleProfiles, selectedAppProfileIndex)
@@ -241,7 +256,7 @@ fun SearchColumn(
                             columns = columns,
                             reverse = false,
                             showProfileLockControls = hasProfilesPermission,
-                            showList = false,
+                            showList = drawerView == DrawerView.List,
                             selectedIndex = selectedAppIndex,
                             onSelect = { selectedAppIndex = it },
                             alwaysShowProfileTabs = true,
@@ -406,6 +421,7 @@ fun SearchColumn(
                         }
                     )
                 }
+            }
             }
         }
 
