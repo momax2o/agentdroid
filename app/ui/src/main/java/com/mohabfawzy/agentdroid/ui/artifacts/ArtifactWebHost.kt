@@ -61,7 +61,9 @@ class ArtifactWebHost(
             return
         }
         requestedUrl = openable
-        if (webView != null && loadedUrl == openable) return
+        // A sign-in wall, an offline error or a gone link does not stick: showing again tries again.
+        val stuck = _state.value.let { it == WebState.NeedsSignIn || it == WebState.Offline || it == WebState.Gone }
+        if (webView != null && loadedUrl == openable && !stuck) return
         loadedUrl = openable
         _state.value = WebState.Loading(openable)
         view().loadUrl(openable)

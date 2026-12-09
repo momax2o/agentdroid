@@ -17,7 +17,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.produceState
@@ -69,7 +75,16 @@ class WebArtifactSurface(
             value = withContext(Dispatchers.IO) { snapshots.load(artifact.id) }
         }
 
-        LaunchedEffect(artifact.url, pageVisible) {
+        // Coming back from the sign-in screen (or any other app) retries a stuck page.
+        var resumes by remember { mutableIntStateOf(0) }
+        val lifecycleOwner = LocalLifecycleOwner.current
+        DisposableEffect(lifecycleOwner) {
+            val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) resumes++ }
+            lifecycleOwner.lifecycle.addObserver(observer)
+            onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        }
+
+        LaunchedEffect(artifact.url, pageVisible, resumes) {
             if (pageVisible) {
                 host.setVisible(true)
                 if (online()) host.show(artifact.url)
@@ -87,7 +102,7 @@ class WebArtifactSurface(
 
         Box(modifier) {
             when {
-                state == WebState.NeedsSignIn -> SignInPanel(session, context)
+                state == WebState.NeedsSignIn -> SignInPanel(session, context, resumes)
                 state == WebState.Gone -> PanelText(
                     title = stringResource(R.string.artifacts_gone),
                     body = stringResource(R.string.artifacts_gone_hint),
@@ -133,8 +148,8 @@ internal suspend fun captureSnapshot(snapshots: ArtifactSnapshots, view: View, i
 }
 
 @Composable
-private fun SignInPanel(session: ArtifactSession, context: Context) {
-    val signedIn = remember { session.isSignedIn() }
+private fun SignInPanel(session: ArtifactSession, context: Context, resumes: Int) {
+    val signedIn = remember(resumes) { session.isSignedIn() }
     PanelText(
         title = stringResource(R.string.artifacts_sign_in),
         action = stringResource(

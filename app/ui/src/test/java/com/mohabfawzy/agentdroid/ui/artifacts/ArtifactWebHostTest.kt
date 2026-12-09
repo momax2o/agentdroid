@@ -126,6 +126,26 @@ class ArtifactWebHostTest {
     }
 
     @Test
+    fun showingAgainAfterNeedsSignInLoadsTheUrlAgain() {
+        host.show(Artifact)
+        val view = views.single()
+        view.webViewClient.shouldOverrideUrlLoading(view, FakeRequest(LoginRedirect))
+        host.show(Artifact)
+        assertEquals(listOf(Artifact, Artifact), view.loadedUrls)
+        assertEquals(WebState.Loading(Artifact), host.state.value)
+    }
+
+    @Test
+    fun showingAgainAfterGoneOrOfflineLoadsTheUrlAgain() {
+        host.show(Artifact)
+        val view = views.single()
+        view.webViewClient.onReceivedHttpError(view, FakeRequest(Artifact), WebResourceResponse("text/html", "utf-8", 404, "Not Found", emptyMap(), ByteArrayInputStream(ByteArray(0))))
+        assertEquals(WebState.Gone, host.state.value)
+        host.show(Artifact)
+        assertEquals(2, view.loadedUrls.size)
+    }
+
+    @Test
     fun mainFrame404SetsGone() {
         assertEquals(WebState.Gone, gonePageState(404))
     }
