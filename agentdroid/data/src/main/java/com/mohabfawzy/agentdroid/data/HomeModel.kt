@@ -27,6 +27,14 @@ val DefaultPages: List<PageRef> = listOf(
     PageRef(PageKind.Artifacts),
 )
 
+/**
+ * How the app drawer lays out its apps: [Grid] is the A-Z grid with letter sections (today's
+ * drawer), [Dense] the same with more, smaller icons per row, [List] one app per row under the
+ * same letter sections.
+ */
+@Serializable
+enum class DrawerView { Grid, Dense, List }
+
 @Serializable
 data class HomeSettings(
     val aiEnabled: Boolean = true,
@@ -34,6 +42,7 @@ data class HomeSettings(
     val hiddenPages: Set<PageRef> = emptySet(),
     val homePage: PageRef = PageRef(PageKind.Today),
     val dockSize: Int = 4, // 4 or 5
+    val drawerView: DrawerView = DrawerView.Grid,
 )
 
 @Serializable
