@@ -17,10 +17,18 @@ class DotFieldTest {
         assertEquals(Color(0xFF040404), DotField.baseColorAt(0.5f, 0.5f))
     }
 
+    /** Red only ever means "needs you": the wallpaper has no red in it anywhere. */
     @Test
-    fun redGlowPeaksTopRight() {
-        val red = DotField.baseColorAt(0.88f, 0.04f).red * 255f
-        assertEquals(89f, red, 2f)
+    fun glowPeaksTopRightInCoolGreyNotRed() {
+        val c = DotField.baseColorAt(0.88f, 0.04f)
+        val base = DefaultGlassColors.wallpaperBase
+        assertTrue("glow must lift the base", c.blue > base.blue + 0.05f)
+        assertTrue("glow must not lean red: $c", c.red <= c.blue)
+        assertEquals(c.red, c.green, 0.03f)
+        for (i in 0..40) for (j in 0..40) {
+            val p = DotField.baseColorAt(i / 40f, j / 40f)
+            assertTrue("red lean at ($i, $j): $p", p.red <= p.blue + 0.004f && p.red <= p.green + 0.01f)
+        }
     }
 
     /** Review focus 1: text must stay readable on the glass cards wherever they sit. */

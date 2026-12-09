@@ -25,7 +25,8 @@ object DotField {
         val peakAlpha: Float,
     )
 
-    val RedGlow = Glow(0.88f, 0.04f, 0.70f, 0.20f, Color(0xFFFF3B30), 0.34f)
+    /** A subtle charcoal / cool-grey glow. Red is reserved for "needs you", so the wallpaper has none. */
+    val CharcoalGlow = Glow(0.88f, 0.04f, 0.70f, 0.20f, Color(0xFF59606B), 0.30f)
     val SlateGlow = Glow(-0.10f, 1.05f, 0.80f, 0.55f, Color(0xFF6E6E87), 0.17f)
 
     /** Dot opacity at full coverage. */
@@ -43,14 +44,14 @@ object DotField {
 
     /**
      * The wallpaper without dots at (x, y), both in 0..1: base, slate glow, then
-     * red glow. Returned as an 8-bit sRGB colour, which is what the bitmap holds.
+     * charcoal glow. Returned as an 8-bit sRGB colour, which is what the bitmap holds.
      */
     fun baseColorAt(xFraction: Float, yFraction: Float): Color {
         var color = DefaultGlassColors.wallpaperBase
         val slate = glowAlpha(SlateGlow, xFraction, yFraction)
         if (slate > 0f) color = SlateGlow.color.copy(alpha = slate).compositeOver(color)
-        val red = glowAlpha(RedGlow, xFraction, yFraction)
-        if (red > 0f) color = RedGlow.color.copy(alpha = red).compositeOver(color)
+        val charcoal = glowAlpha(CharcoalGlow, xFraction, yFraction)
+        if (charcoal > 0f) color = CharcoalGlow.color.copy(alpha = charcoal).compositeOver(color)
         return color
     }
 

@@ -92,4 +92,15 @@ class StepIntentsTest {
         val context = ApplicationProvider.getApplicationContext<Application>()
         assertNull(StepIntents.openApp(context, PlanStep.OpenApp("t", "Nope", "com.example.missing")))
     }
+
+    @Test
+    fun trunkZeroIsDroppedForCallAndSms() {
+        val call = StepIntents.call(PlanStep.Call("t", "Sara", "+44 (0)20 7946 0018"))
+        assertEquals("+442079460018", call.data!!.schemeSpecificPart)
+        val sms = StepIntents.message(PlanStep.Message("t", "Sara", "+44 (0)20 7946 0018", null, "hi", MessageChannel.Sms), null)
+        assertEquals("+442079460018", sms.data!!.schemeSpecificPart)
+        // A local number keeps its own leading zero.
+        assertEquals("00442079460018", StepIntents.call(PlanStep.Call("t", "Sara", "0044 (0)20 7946 0018")).data!!.schemeSpecificPart)
+        assertEquals("01001234567", StepIntents.call(PlanStep.Call("t", "Sara", "010 0123 4567")).data!!.schemeSpecificPart)
+    }
 }

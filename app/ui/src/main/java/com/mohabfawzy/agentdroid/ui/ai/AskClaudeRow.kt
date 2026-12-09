@@ -42,14 +42,17 @@ val LocalAskClaude: ProvidableCompositionLocal<AskClaude?> = staticCompositionLo
 
 enum class EnterAction { Ask, LaunchBest, Nothing }
 
+/** True when any of the search result lists has an entry (apps, contacts, a calculator answer, ...). */
+fun hasAnyResult(vararg results: Collection<*>): Boolean = results.any { it.isNotEmpty() }
+
 /**
  * What Enter does in the search bar. Enter keeps launching the best match when there is one
- * (F16); it asks Claude only when the query is not blank and nothing matched. With results on
+ * (F16); it asks Claude only when the query is not blank and no result list has anything. With results on
  * screen the owner taps the Ask row instead. A blank query never asks.
  */
-fun enterAction(askAvailable: Boolean, query: String, launchOnEnter: Boolean, hasBestMatch: Boolean): EnterAction = when {
+fun enterAction(askAvailable: Boolean, query: String, launchOnEnter: Boolean, hasResults: Boolean): EnterAction = when {
     query.isBlank() -> if (launchOnEnter) EnterAction.LaunchBest else EnterAction.Nothing
-    hasBestMatch -> if (launchOnEnter) EnterAction.LaunchBest else EnterAction.Nothing
+    hasResults -> if (launchOnEnter) EnterAction.LaunchBest else EnterAction.Nothing
     askAvailable -> EnterAction.Ask
     launchOnEnter -> EnterAction.LaunchBest
     else -> EnterAction.Nothing

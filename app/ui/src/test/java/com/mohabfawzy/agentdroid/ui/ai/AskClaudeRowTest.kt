@@ -38,29 +38,47 @@ class AskClaudeRowTest {
     @Test
     fun enterAskWhenAvailable() {
         // No result to launch: Enter asks.
-        assertEquals(EnterAction.Ask, enterAction(askAvailable = true, query = "weather in cairo", launchOnEnter = false, hasBestMatch = false))
-        assertEquals(EnterAction.Ask, enterAction(askAvailable = true, query = "weather in cairo", launchOnEnter = true, hasBestMatch = false))
+        assertEquals(EnterAction.Ask, enterAction(askAvailable = true, query = "weather in cairo", launchOnEnter = false, hasResults = false))
+        assertEquals(EnterAction.Ask, enterAction(askAvailable = true, query = "weather in cairo", launchOnEnter = true, hasResults = false))
     }
 
     @Test
     fun enterKeepsLaunchingTheBestMatch() {
         // F16: a result exists, so Enter launches it; the owner taps the Ask row to ask.
-        assertEquals(EnterAction.LaunchBest, enterAction(true, "maps", launchOnEnter = true, hasBestMatch = true))
-        assertEquals(EnterAction.Nothing, enterAction(true, "maps", launchOnEnter = false, hasBestMatch = true))
+        assertEquals(EnterAction.LaunchBest, enterAction(true, "maps", launchOnEnter = true, hasResults = true))
+        assertEquals(EnterAction.Nothing, enterAction(true, "maps", launchOnEnter = false, hasResults = true))
+    }
+
+    @Test
+    fun anyResultListCountsAsResults() {
+        val none = emptyList<Any>()
+        assertEquals(false, hasAnyResult(none, none, none))
+        // A calculator-only (or unit converter, contact, ...) result is still a result.
+        assertEquals(true, hasAnyResult(none, none, listOf("2+2=4")))
+        assertEquals(true, hasAnyResult(listOf("app"), none))
+    }
+
+    @Test
+    fun enterDoesNotAskWhenAnyResultExists() {
+        val calculatorOnly = hasAnyResult(emptyList<Any>(), listOf("12*3=36"))
+        assertEquals(EnterAction.Nothing, enterAction(true, "12*3", launchOnEnter = false, hasResults = calculatorOnly))
+        assertEquals(EnterAction.LaunchBest, enterAction(true, "12*3", launchOnEnter = true, hasResults = calculatorOnly))
+        val noResults = hasAnyResult(emptyList<Any>(), emptyList<Any>())
+        assertEquals(EnterAction.Ask, enterAction(true, "zzz", launchOnEnter = false, hasResults = noResults))
     }
 
     @Test
     fun enterLaunchesWhenAiOff() {
-        assertEquals(EnterAction.LaunchBest, enterAction(false, "maps", launchOnEnter = true, hasBestMatch = true))
-        assertEquals(EnterAction.LaunchBest, enterAction(false, "zzz", launchOnEnter = true, hasBestMatch = false))
-        assertEquals(EnterAction.Nothing, enterAction(false, "maps", launchOnEnter = false, hasBestMatch = true))
+        assertEquals(EnterAction.LaunchBest, enterAction(false, "maps", launchOnEnter = true, hasResults = true))
+        assertEquals(EnterAction.LaunchBest, enterAction(false, "zzz", launchOnEnter = true, hasResults = false))
+        assertEquals(EnterAction.Nothing, enterAction(false, "maps", launchOnEnter = false, hasResults = true))
     }
 
     @Test
     fun blankQueryNeverAsks() {
         for (q in listOf("", "   ", "\n\t")) {
-            assertEquals(EnterAction.Nothing, enterAction(true, q, launchOnEnter = false, hasBestMatch = false))
-            assertEquals(EnterAction.LaunchBest, enterAction(true, q, launchOnEnter = true, hasBestMatch = false))
+            assertEquals(EnterAction.Nothing, enterAction(true, q, launchOnEnter = false, hasResults = false))
+            assertEquals(EnterAction.LaunchBest, enterAction(true, q, launchOnEnter = true, hasResults = false))
         }
     }
 

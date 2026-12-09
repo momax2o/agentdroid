@@ -106,6 +106,13 @@ class SearchVM : ViewModel(), KoinComponent {
     val unitConverterResults = mutableStateListOf<UnitConverter>()
     val searchActionResults = mutableStateListOf<SearchAction>()
 
+    /** Agentdroid: true when any result list has an entry (Enter asks Claude only when none does). */
+    val hasResults: Boolean
+        get() = com.mohabfawzy.agentdroid.ui.ai.hasAnyResult(
+            appResults, workAppResults, privateSpaceAppResults, appShortcutResults, fileResults,
+            contactResults, calendarResults, calculatorResults, unitConverterResults, searchActionResults,
+        )
+
     var previousResults: SearchResults? = null
 
     val hiddenResultsButton = searchUiSettings.hiddenItemsButton

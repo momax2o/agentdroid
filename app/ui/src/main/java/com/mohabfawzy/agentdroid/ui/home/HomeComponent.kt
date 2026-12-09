@@ -49,7 +49,8 @@ import com.mohabfawzy.agentdroid.data.AgentdroidPrefs
 import com.mohabfawzy.agentdroid.data.PageKind
 import com.mohabfawzy.agentdroid.home.R as HomeR
 import com.mohabfawzy.agentdroid.home.layout.DockLayout
-import com.mohabfawzy.agentdroid.home.seams.OrbController
+import com.mohabfawzy.agentdroid.ui.ai.ClaudeOrbController
+import com.mohabfawzy.agentdroid.ui.ai.selectOrb
 import com.mohabfawzy.agentdroid.home.undo.UndoQueue
 import com.mohabfawzy.agentdroid.ui.home.edit.HomeSettingsSheet
 import com.mohabfawzy.agentdroid.ui.home.edit.LocalHomeDrag
@@ -99,7 +100,8 @@ internal class HomeComponent : ScaffoldComponent(), KoinComponent {
 
     private val globalActions: GlobalActionsService by inject()
     private val permissions: PermissionsManager by inject()
-    private val orb: OrbController by inject()
+    // Lazy: Koin builds Claude's controller only if Home asks for it, which it does only while AI is on.
+    private val claudeOrb: ClaudeOrbController by inject()
     private val appContext: Context by inject()
     private val widgetRepository: WidgetRepository by inject()
     private val prefs: AgentdroidPrefs by inject()
@@ -333,10 +335,11 @@ internal class HomeComponent : ScaffoldComponent(), KoinComponent {
                 replaceSlot = null
             }
         }
+        val orb = remember(ui.aiEnabled) { selectOrb(ui.aiEnabled) { claudeOrb } }
         val orbMode by orb.mode.collectAsState()
         val orbDescription = stringResource(orb.contentDescription)
 
-        val dockActions = remember(actions, edit) {
+        val dockActions = remember(actions, edit, orb) {
             HomeDockActions(
                 onOpenDrawer = { scope.launch { currentState.onSearchBarTap() } },
                 onNotifications = { globalActions.openNotificationDrawer() },

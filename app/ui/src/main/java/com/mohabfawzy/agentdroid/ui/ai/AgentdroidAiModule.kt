@@ -39,7 +39,7 @@ import org.koin.dsl.module
 
 /**
  * Claude's bindings. Every one is a lazy `single`: nothing here is created at launch. The
- * orb's controller is the first to be asked for (when Home draws); it warms the key store
+ * orb's controller is the first to be asked for (when Home draws, and only while Claude is on); it warms the key store
  * on the AI scope, and builds the chat, the speech and the network only when they are used.
  */
 val agentdroidAiModule = module {

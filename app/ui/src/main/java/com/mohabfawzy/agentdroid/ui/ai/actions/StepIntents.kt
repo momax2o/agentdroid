@@ -53,7 +53,11 @@ object StepIntents {
     fun openApp(context: Context, step: PlanStep.OpenApp): Intent? =
         context.packageManager.getLaunchIntentForPackage(step.packageName)
 
-    private fun dialable(number: String) = number.filter { it.isDigit() || it == '+' || it == '*' || it == '#' }
+    /** A trunk "(0)" written right after the country code is dropped, as [com.mohabfawzy.agentdroid.ai.model.waDigitsOf] does. */
+    private val trunkZero = Regex("""^(\s*(?:\+|00)\s*\d{1,3})\s*\(0\)""")
+
+    private fun dialable(number: String) = trunkZero.replaceFirst(number, "$1")
+        .filter { it.isDigit() || it == '+' || it == '*' || it == '#' }
 
     /** Percent-encodes everything but unreserved characters, with a space as %20 (never "+"). */
     private fun encode(text: String) = URLEncoder.encode(text, "UTF-8")

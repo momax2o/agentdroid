@@ -9,10 +9,8 @@ import com.mohabfawzy.agentdroid.home.seams.NoAgentSource
 import com.mohabfawzy.agentdroid.home.seams.NoArtifactSource
 import com.mohabfawzy.agentdroid.home.seams.NoPinnedChatCard
 import com.mohabfawzy.agentdroid.home.seams.NoWaitingSource
-import com.mohabfawzy.agentdroid.home.seams.OrbController
 import com.mohabfawzy.agentdroid.home.seams.PinnedChatCard
 import com.mohabfawzy.agentdroid.home.seams.WaitingSource
-import com.mohabfawzy.agentdroid.ui.ai.ClaudeOrbController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -28,5 +26,4 @@ val agentdroidHomeModule = module {
     single<ArtifactSource> { NoArtifactSource } // Plan 5 replaces
     single<ArtifactSurface> { BrowserArtifactSurface } // Plan 5 replaces
     single<PinnedChatCard> { NoPinnedChatCard } // Plan 5 replaces
-    single<OrbController> { get<ClaudeOrbController>() } // Bound in agentdroidAiModule
 }

@@ -1446,9 +1446,9 @@ internal fun LauncherScaffold(
                     },
                     onKeyboardActionGo = if (askClaude != null || launchOnEnter) {
                         {
-                            // Agentdroid (F16): Enter launches the best match; it asks Claude only when nothing matched.
+                            // Agentdroid (F16): Enter launches the best match; it asks Claude only when no result list has anything.
                             val query = searchVM.searchQuery.value
-                            when (enterAction(askClaude != null, query, launchOnEnter, searchVM.bestMatch.value != null)) {
+                            when (enterAction(askClaude != null, query, launchOnEnter, searchVM.hasResults)) {
                                 EnterAction.Ask -> askClaude?.ask(query)
                                 EnterAction.LaunchBest -> searchVM.launchBestMatchOrAction(activity)
                                 EnterAction.Nothing -> Unit
