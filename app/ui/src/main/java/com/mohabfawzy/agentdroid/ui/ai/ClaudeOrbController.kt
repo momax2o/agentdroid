@@ -12,6 +12,7 @@ import com.mohabfawzy.agentdroid.ai.voice.SpeechAvailability
 import com.mohabfawzy.agentdroid.ai.voice.SpeechEvent
 import com.mohabfawzy.agentdroid.ai.voice.SpeechInput
 import com.mohabfawzy.agentdroid.data.AiSettings
+import com.mohabfawzy.agentdroid.data.ClaudeBackend
 import com.mohabfawzy.agentdroid.data.VoiceInput
 import com.mohabfawzy.agentdroid.glass.orb.OrbMode
 import com.mohabfawzy.agentdroid.home.seams.HomeActions
@@ -33,12 +34,18 @@ private const val MIN_SPEECH_MILLIS = 1_000L
  * the device and, on release, opens the chat with what was said. Everything runs on the
  * main thread ([scope] must be a main scope). Nothing speech-related is created until the
  * first hold, and nothing that was said is ever logged.
+ *
+ * With [ClaudeBackend.ClaudeApp] the chat is never opened: a tap and a Wispr Flow hold open the
+ * Claude app, and a hold hands what was said to it through [handoff]. A speech failure there is a
+ * short message ([showError]), since there is no chat sheet to carry it.
  */
 class ClaudeOrbController(
     private val speech: SpeechInput,
     private val settings: StateFlow<AiSettings>,
     private val hasKey: () -> Boolean,
     private val openChat: (ChatStart) -> Unit,
+    private val handoff: ClaudeAppHandoff,
+    private val showError: (AiError) -> Unit,
     private val scope: CoroutineScope,
     private val now: () -> Long,
 ) : OrbController {
@@ -60,17 +67,21 @@ class ClaudeOrbController(
     private var kept: SpeechEvent? = null
     private var waiter: CompletableDeferred<SpeechEvent>? = null
 
-    override fun onTap(actions: HomeActions) = openChat(ChatStart.Keyboard)
+    private fun inClaudeApp() = settings.value.backend == ClaudeBackend.ClaudeApp
+
+    override fun onTap(actions: HomeActions) = if (inClaudeApp()) handoff.open() else openChat(ChatStart.Keyboard)
 
     override fun onHoldStart(actions: HomeActions) {
         if (listening || finishing?.isActive == true) return
-        if (settings.value.voiceInput == VoiceInput.WisprFlow || !hasKey()) {
-            openChat(ChatStart.Keyboard)
+        // No key is fine in Claude app mode: nothing goes to the API.
+        val keyboardOnly = settings.value.voiceInput == VoiceInput.WisprFlow || (!inClaudeApp() && !hasKey())
+        if (keyboardOnly) {
+            deliver(ChatStart.Keyboard)
             return
         }
         when (speech.availability()) {
-            SpeechAvailability.NoOnDeviceRecognizer -> openChat(ChatStart.Keyboard)
-            SpeechAvailability.NoPermission -> openChat(ChatStart.SpeechFailed(AiError.MicPermission))
+            SpeechAvailability.NoOnDeviceRecognizer -> deliver(ChatStart.Keyboard)
+            SpeechAvailability.NoPermission -> deliver(ChatStart.SpeechFailed(AiError.MicPermission))
             SpeechAvailability.Ready -> {
                 heldAt = now()
                 kept = null
@@ -113,10 +124,22 @@ class ClaudeOrbController(
             val result = withTimeoutOrNull(RESULT_WAIT_MILLIS) { deferred.await() }
             if (result == null) speech.cancel()
             val start = startFor(result, heldFor)
-            if (start != null) openChat(start)
+            if (start != null) deliver(start)
             kept = null
             waiter = null
             hide()
+        }
+    }
+
+    private fun deliver(start: ChatStart) {
+        if (!inClaudeApp()) {
+            openChat(start)
+            return
+        }
+        when (start) {
+            ChatStart.Keyboard -> handoff.open()
+            is ChatStart.Send -> handoff.send(start.text)
+            is ChatStart.SpeechFailed -> showError(start.error)
         }
     }
 

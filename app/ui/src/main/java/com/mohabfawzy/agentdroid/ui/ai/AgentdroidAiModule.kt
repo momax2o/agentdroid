@@ -3,6 +3,7 @@ package com.mohabfawzy.agentdroid.ui.ai
 import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
+import android.widget.Toast
 import com.mohabfawzy.agentdroid.ai.api.AnthropicClient
 import com.mohabfawzy.agentdroid.ai.api.HttpTransport
 import com.mohabfawzy.agentdroid.ai.api.KtorHttpTransport
@@ -10,6 +11,7 @@ import com.mohabfawzy.agentdroid.ai.chat.ChatEngine
 import com.mohabfawzy.agentdroid.ai.model.AiProvider
 import com.mohabfawzy.agentdroid.ai.model.AppResolver
 import com.mohabfawzy.agentdroid.ai.model.ContactResolver
+import com.mohabfawzy.agentdroid.ai.model.messageRes
 import com.mohabfawzy.agentdroid.ai.model.PlanExecutor
 import com.mohabfawzy.agentdroid.ai.store.ApiKeyStore
 import com.mohabfawzy.agentdroid.ai.store.ChatStore
@@ -77,6 +79,7 @@ val agentdroidAiModule = module {
 
     single<SpeechInput> { AndroidSpeechInput(androidContext()) }
     single { AnswerSpeaker(androidContext()) }
+    single<ClaudeAppHandoff> { AndroidClaudeAppHandoff(androidContext()) }
 
     single {
         val context: Context = androidContext()
@@ -91,10 +94,12 @@ val agentdroidAiModule = module {
             settings = prefs.ai.stateIn(aiScope, SharingStarted.Eagerly, AiSettings()),
             hasKey = { keyStore.get()?.hasKey?.value ?: true },
             openChat = { start -> context.startActivity(ChatActivity.intent(context, start).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) },
+            handoff = get(),
+            showError = { error -> Toast.makeText(context, error.messageRes().res, Toast.LENGTH_LONG).show() },
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
             now = SystemClock::elapsedRealtime,
         )
     }
 
-    single { AskClaudeEntry(get()) }
+    single { AskClaudeEntry(get(), get()) }
 }

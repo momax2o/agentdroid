@@ -119,6 +119,13 @@
     <string name="ai_model_opus">Opus 5.5 · capable · $4 / $20</string>
     <string name="ai_model_sonnet">Sonnet 5.5 · faster · $2 / $10</string>
     <string name="ai_model_haiku">Haiku 5.5 · fastest · $0.10 / $0.50</string>
+    <string name="ai_settings_backend">Ask Claude with</string>
+    <string name="ai_backend_api">Agentdroid, with your API key</string>
+    <string name="ai_backend_api_note">Can set alarms, text and call for you. Billed per use by Anthropic.</string>
+    <string name="ai_backend_app">The Claude app, with your subscription</string>
+    <string name="ai_backend_app_note">Opens the Claude app with what you typed or said. No API key needed.</string>
+    <string name="ai_backend_app_missing">The Claude app isn\'t installed.</string>
+    <string name="ai_claude_app_missing">Install the Claude app, or switch to your API key in Claude settings.</string>
     <string name="ai_settings_voice">Voice input</string>
     <string name="ai_voice_on_device">Hold the orb: on-device recognition</string>
     <string name="ai_voice_wispr">Wispr Flow: the orb opens the keyboard</string>

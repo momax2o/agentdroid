@@ -6,6 +6,7 @@ import com.mohabfawzy.agentdroid.ai.voice.SpeechAvailability
 import com.mohabfawzy.agentdroid.ai.voice.SpeechEvent
 import com.mohabfawzy.agentdroid.ai.voice.SpeechInput
 import com.mohabfawzy.agentdroid.data.AiSettings
+import com.mohabfawzy.agentdroid.data.ClaudeBackend
 import com.mohabfawzy.agentdroid.data.PageKind
 import com.mohabfawzy.agentdroid.data.SpeechLanguage
 import com.mohabfawzy.agentdroid.data.VoiceInput
@@ -48,6 +49,13 @@ private class FakeSpeechInput(var availability: SpeechAvailability = SpeechAvail
     fun emit(event: SpeechEvent) = listener!!.invoke(event)
 }
 
+internal class FakeHandoff(var installed: Boolean = true) : ClaudeAppHandoff {
+    val calls = mutableListOf<String>()
+    override fun isInstalled() = installed
+    override fun open() { calls += "open" }
+    override fun send(text: String) { calls += "send:$text" }
+}
+
 private object NoActions : HomeActions {
     override fun openSearch(query: String, keyboard: Boolean) = Unit
     override fun openPage(kind: PageKind) = Unit
@@ -62,12 +70,16 @@ private class Harness(
 ) {
     val speech = FakeSpeechInput(availability)
     val opened = mutableListOf<ChatStart>()
+    val handoff = FakeHandoff()
+    val errors = mutableListOf<AiError>()
     var clock = 0L
     val controller = ClaudeOrbController(
         speech = speech,
         settings = MutableStateFlow(settings),
         hasKey = { hasKey },
         openChat = { opened += it },
+        handoff = handoff,
+        showError = { errors += it },
         scope = CoroutineScope(UnconfinedTestDispatcher(scope.testScheduler) + SupervisorJob()),
         now = { clock },
     )
@@ -80,6 +92,85 @@ private class Harness(
 }
 
 class ClaudeOrbControllerTest {
+    private val claudeApp = AiSettings(backend = ClaudeBackend.ClaudeApp)
+
+    @Test
+    fun claudeAppTapOpensTheAppNeverTheChat() = runTest {
+        val h = Harness(this, settings = claudeApp)
+        h.controller.onTap(NoActions)
+        assertEquals(listOf("open"), h.handoff.calls)
+        assertTrue(h.opened.isEmpty())
+    }
+
+    @Test
+    fun claudeAppHoldHandsWhatWasSaid() = runTest {
+        val h = Harness(this, settings = claudeApp)
+        h.controller.onHoldStart(NoActions)
+        h.clock += 2_000
+        h.controller.onHoldEnd(cancelled = false)
+        h.speech.emit(SpeechEvent.Final("  set an alarm "))
+        assertEquals(listOf("send:set an alarm"), h.handoff.calls)
+        assertTrue(h.opened.isEmpty())
+        assertNull(h.controller.overlay.value)
+        assertEquals(OrbMode.Idle, h.controller.mode.value)
+    }
+
+    @Test
+    fun claudeAppHoldWithNoKeyStillListens() = runTest {
+        val h = Harness(this, settings = claudeApp, hasKey = false)
+        h.controller.onHoldStart(NoActions)
+        assertEquals(1, h.speech.starts)
+        assertEquals(OrbMode.Listening, h.controller.mode.value)
+        assertTrue(h.handoff.calls.isEmpty())
+        assertTrue(h.opened.isEmpty())
+    }
+
+    @Test
+    fun claudeAppWisprFlowHoldOpensTheApp() = runTest {
+        val h = Harness(this, settings = claudeApp.copy(voiceInput = VoiceInput.WisprFlow))
+        h.controller.onHoldStart(NoActions)
+        assertEquals(listOf("open"), h.handoff.calls)
+        assertEquals(0, h.speech.starts)
+        assertTrue(h.opened.isEmpty())
+    }
+
+    @Test
+    fun claudeAppSpeechFailuresShowAMessageNeverTheChat() = runTest {
+        val noMic = Harness(this, settings = claudeApp, availability = SpeechAvailability.NoPermission)
+        noMic.controller.onHoldStart(NoActions)
+        assertEquals(listOf<AiError>(AiError.MicPermission), noMic.errors)
+
+        val silent = Harness(this, settings = claudeApp)
+        silent.controller.onHoldStart(NoActions)
+        silent.clock += 1_500
+        silent.controller.onHoldEnd(cancelled = false)
+        silent.speech.emit(SpeechEvent.Final(""))
+        assertEquals(listOf<AiError>(AiError.SpeechNotUnderstood), silent.errors)
+
+        for (h in listOf(noMic, silent)) {
+            assertTrue(h.opened.isEmpty())
+            assertTrue(h.handoff.calls.isEmpty())
+        }
+    }
+
+    @Test
+    fun claudeAppWithoutARecognizerOpensTheApp() = runTest {
+        val h = Harness(this, settings = claudeApp, availability = SpeechAvailability.NoOnDeviceRecognizer)
+        h.controller.onHoldStart(NoActions)
+        assertEquals(listOf("open"), h.handoff.calls)
+        assertTrue(h.opened.isEmpty())
+    }
+
+    @Test
+    fun apiModeNeverTouchesTheClaudeApp() = runTest {
+        val h = Harness(this)
+        h.controller.onTap(NoActions)
+        h.hold(2_000)
+        h.speech.emit(SpeechEvent.Final("open maps"))
+        assertTrue(h.handoff.calls.isEmpty())
+        assertEquals(2, h.opened.size)
+    }
+
     @Test
     fun tapOpensKeyboard() = runTest {
         val h = Harness(this)

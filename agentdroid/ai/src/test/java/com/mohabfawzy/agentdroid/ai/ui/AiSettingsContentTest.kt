@@ -28,6 +28,7 @@ import com.mohabfawzy.agentdroid.ai.chat.UsageSummary
 import com.mohabfawzy.agentdroid.ai.model.AiError
 import com.mohabfawzy.agentdroid.ai.model.Usage
 import com.mohabfawzy.agentdroid.data.AiSettings
+import com.mohabfawzy.agentdroid.data.ClaudeBackend
 import com.mohabfawzy.agentdroid.glass.theme.GlassTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -51,7 +52,8 @@ class AiSettingsContentTest {
         settings: AiSettings = AiSettings(),
         replacePrompt: ReplacePrompt? = null,
         keyLocked: Boolean = false,
-    ) = AiSettingsState(keyLastFour, settings, usage, test, replacePrompt, keyLocked)
+        claudeAppInstalled: Boolean = true,
+    ) = AiSettingsState(keyLastFour, settings, usage, test, replacePrompt, keyLocked, claudeAppInstalled)
 
     private fun show(
         state: AiSettingsState,
@@ -81,6 +83,36 @@ class AiSettingsContentTest {
         onLanguage = {}, onSpeak = {}, onClearHistory = onClearHistory, onBack = {},
         onConfirmReplace = onConfirmReplace, onDismissReplace = onDismissReplace,
     )
+
+    @Test
+    fun backendRowsRenderAndSelectionCallsBack() {
+        val picked = mutableListOf<ClaudeBackend>()
+        show(state(), AiSettingsCallbacks(
+            onPasteKey = {}, onRemoveKey = {}, onTest = {}, onModel = {}, onBackend = { picked += it },
+            onVoiceInput = {}, onLanguage = {}, onSpeak = {}, onClearHistory = {}, onBack = {},
+        ))
+        rule.onNodeWithText("Ask Claude with").assertExists()
+        rule.onNodeWithText("Agentdroid, with your API key").assertExists()
+        rule.onNodeWithText("Can set alarms, text and call for you. Billed per use by Anthropic.").assertExists()
+        rule.onNodeWithText("The Claude app, with your subscription").assertExists()
+        rule.onNodeWithText("Opens the Claude app with what you typed or said. No API key needed.").assertExists()
+        rule.onNodeWithTag(BackendApiTag).assertIsSelected()
+        rule.onNodeWithTag(BackendAppTag).performScrollTo().performClick()
+        assertEquals(listOf(ClaudeBackend.ClaudeApp), picked)
+    }
+
+    @Test
+    fun claudeAppSelectedShowsItSelected() {
+        show(state(settings = AiSettings(backend = ClaudeBackend.ClaudeApp)))
+        rule.onNodeWithTag(BackendAppTag).assertIsSelected()
+    }
+
+    @Test
+    fun notInstalledLineShowsWhenTheClaudeAppIsMissing() {
+        show(state(claudeAppInstalled = false))
+        rule.onNodeWithText("The Claude app isn't installed.").assertExists()
+        rule.onAllNodes(androidx.compose.ui.test.hasText("Opens the Claude app", substring = true)).assertCountEquals(0)
+    }
 
     @Test
     fun showsLastFourNeverAField() {

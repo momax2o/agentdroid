@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mohabfawzy.agentdroid.ai.R as AiR
+import com.mohabfawzy.agentdroid.data.ClaudeBackend
 import com.mohabfawzy.agentdroid.glass.icons.GlassIcons
 import com.mohabfawzy.agentdroid.glass.surface.GlassCard
 import com.mohabfawzy.agentdroid.glass.theme.GlassTheme
@@ -60,15 +61,16 @@ fun enterAction(askAvailable: Boolean, query: String, launchOnEnter: Boolean, ha
 
 /**
  * The [AskClaude] for a launcher surface: null while the AI switch is off. Asking opens the
- * chat with the query sent ([AskClaudeEntry]); the entry is opened lazily by Koin.
+ * chat with the query sent, or hands it to the Claude app ([AskClaudeEntry]); the entry is opened lazily by Koin.
  */
 @Composable
 fun rememberAskClaude(): AskClaude? {
     val entry = koinInject<AskClaudeEntry>()
     val context = LocalContext.current
     val available by entry.available.collectAsState(initial = false)
-    return remember(entry, context, available) {
-        if (available) AskClaude { query -> entry.ask(context, query) } else null
+    val backend by entry.backend.collectAsState(initial = ClaudeBackend.Api)
+    return remember(entry, context, available, backend) {
+        if (available) AskClaude { query -> entry.ask(context, query, backend) } else null
     }
 }
 

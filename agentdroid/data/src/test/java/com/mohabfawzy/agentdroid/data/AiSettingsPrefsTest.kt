@@ -63,6 +63,7 @@ class AiSettingsPrefsTest {
         assertEquals(VoiceInput.OnDevice, ai.voiceInput)
         assertEquals(SpeechLanguage.Auto, ai.speechLanguage)
         assertEquals(true, ai.speakAnswers)
+        assertEquals(ClaudeBackend.Api, ai.backend)
         assertEquals(ai, AgentdroidData().ai)
     }
 
@@ -80,12 +81,23 @@ class AiSettingsPrefsTest {
     }
 
     @Test
+    fun oldAiSettingsWithoutBackendDecodeToApi() = runBlocking {
+        file.writeText(
+            """{"schemaVersion":1,"ai":{"model":"claude-haiku-5-5","voiceInput":"WisprFlow"}}""",
+        )
+        val ai = AgentdroidPrefs.forFile(file, newScope()).ai.first()
+        assertEquals(ClaudeBackend.Api, ai.backend)
+        assertEquals(VoiceInput.WisprFlow, ai.voiceInput)
+    }
+
+    @Test
     fun updateAiPersists() = runBlocking {
         val changed = AiSettings(
             model = "claude-haiku-5-5",
             voiceInput = VoiceInput.WisprFlow,
             speechLanguage = SpeechLanguage.ArabicEgypt,
             speakAnswers = false,
+            backend = ClaudeBackend.ClaudeApp,
         )
         // In memory: the update is visible to the flow and leaves the other sections alone.
         val fake = AgentdroidPrefs(FakeStore())

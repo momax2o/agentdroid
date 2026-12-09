@@ -6,6 +6,10 @@ import kotlinx.serialization.Serializable
 @Serializable
 enum class VoiceInput { OnDevice, WisprFlow }
 
+/** Where the orb sends what the owner says or types: Agentdroid's own chat (API key), or the official Claude app. */
+@Serializable
+enum class ClaudeBackend { Api, ClaudeApp }
+
 @Serializable
 enum class SpeechLanguage { Auto, English, ArabicEgypt }
 
@@ -19,4 +23,5 @@ data class AiSettings(
     val voiceInput: VoiceInput = VoiceInput.OnDevice,
     val speechLanguage: SpeechLanguage = SpeechLanguage.Auto,
     val speakAnswers: Boolean = true,
+    val backend: ClaudeBackend = ClaudeBackend.Api,
 )

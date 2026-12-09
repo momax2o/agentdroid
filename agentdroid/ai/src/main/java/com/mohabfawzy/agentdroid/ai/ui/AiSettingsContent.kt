@@ -40,6 +40,7 @@ import com.mohabfawzy.agentdroid.ai.api.ModelCatalog
 import com.mohabfawzy.agentdroid.ai.chat.UsageSummary
 import com.mohabfawzy.agentdroid.ai.model.AiAction
 import com.mohabfawzy.agentdroid.data.AiSettings
+import com.mohabfawzy.agentdroid.data.ClaudeBackend
 import com.mohabfawzy.agentdroid.data.SpeechLanguage
 import com.mohabfawzy.agentdroid.data.VoiceInput
 import com.mohabfawzy.agentdroid.glass.controls.GlassButton
@@ -56,6 +57,8 @@ const val RemoveKeyTag = "ai-settings-remove"
 const val TestConnectionTag = "ai-settings-test"
 const val TestResultTag = "ai-settings-test-result"
 const val ClearHistoryTag = "ai-settings-clear"
+const val BackendApiTag = "ai-settings-backend-api"
+const val BackendAppTag = "ai-settings-backend-app"
 fun modelRowTag(id: String) = "ai-settings-model-$id"
 
 sealed interface TestState {
@@ -75,6 +78,8 @@ data class AiSettingsState(
     val replacePrompt: ReplacePrompt? = null,
     /** A key is stored but can't be read now (the phone is locked). */
     val keyLocked: Boolean = false,
+    /** Whether the official Claude app is on this phone. */
+    val claudeAppInstalled: Boolean = true,
 )
 
 data class AiSettingsCallbacks(
@@ -82,6 +87,7 @@ data class AiSettingsCallbacks(
     val onRemoveKey: () -> Unit,
     val onTest: () -> Unit,
     val onModel: (String) -> Unit,
+    val onBackend: (ClaudeBackend) -> Unit = {},
     val onVoiceInput: (VoiceInput) -> Unit,
     val onLanguage: (SpeechLanguage) -> Unit,
     val onSpeak: (Boolean) -> Unit,
@@ -115,6 +121,7 @@ fun AiSettingsContent(state: AiSettingsState, callbacks: AiSettingsCallbacks, mo
             GlassIconButton(GlassIcons.Close, stringResource(R.string.ai_chat_close), callbacks.onBack)
         }
 
+        BackendCard(state, callbacks)
         KeyCard(state, callbacks, onRemove = { confirmRemove = true })
         TestCard(state.test, callbacks.onTest)
         ModelCard(state.settings.model, callbacks.onModel)
@@ -165,6 +172,27 @@ fun AiSettingsContent(state: AiSettingsState, callbacks: AiSettingsCallbacks, mo
 @Composable
 private fun SectionTitle(text: String) {
     BasicText(text, style = GlassTheme.typography.title, modifier = Modifier.semantics { heading() })
+}
+
+@Composable
+private fun BackendCard(state: AiSettingsState, callbacks: AiSettingsCallbacks) {
+    GlassCard(Modifier.fillMaxWidth()) {
+        SectionTitle(stringResource(R.string.ai_settings_backend))
+        RadioRow(
+            label = stringResource(R.string.ai_backend_api),
+            note = stringResource(R.string.ai_backend_api_note),
+            selected = state.settings.backend == ClaudeBackend.Api,
+            onSelect = { callbacks.onBackend(ClaudeBackend.Api) },
+            modifier = Modifier.testTag(BackendApiTag),
+        )
+        RadioRow(
+            label = stringResource(R.string.ai_backend_app),
+            note = stringResource(if (state.claudeAppInstalled) R.string.ai_backend_app_note else R.string.ai_backend_app_missing),
+            selected = state.settings.backend == ClaudeBackend.ClaudeApp,
+            onSelect = { callbacks.onBackend(ClaudeBackend.ClaudeApp) },
+            modifier = Modifier.testTag(BackendAppTag),
+        )
+    }
 }
 
 @Composable
