@@ -3,7 +3,7 @@
 **An open source AI launcher that puts Claude one tap away on your home screen, with a Nothing OS style dot-matrix look.** Built with Kotlin and Jetpack Compose.
 
 <p>
-  <img src="docs/screenshots/orb.png" width="420" alt="The dot-matrix orb in the dock, close up">
+  <img src="docs/graphics/banner.png" width="100%" alt="Agentdroid, a Claude-first Android launcher, with three of its screens: Your apps, Edit home and Import your home screen">
 </p>
 
 Agentdroid is a hard fork of [Kvaesitso](https://github.com/MM2-0/Kvaesitso) by MM2-0. See [Credits](#credits).
