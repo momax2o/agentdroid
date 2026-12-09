@@ -106,6 +106,12 @@ class DockBarTest {
             val width = rule.onNodeWithTag("${DockBarCellTag}_$index").getBoundsInRoot().width
             assertTrue("cell $index is $width wide", width >= 48.dp)
         }
+        // The nearest slot icon sits 4dp inside its cell: 6dp notch gap + 8dp clear glass need 10dp of cell between.
+        for (index in listOf(1, 3)) {
+            val cell = rule.onNodeWithTag("${DockBarCellTag}_$index").getBoundsInRoot()
+            val gap = if (index < 2) orb.left.value - cell.right.value else cell.left.value - orb.right.value
+            assertTrue("gap $gap between the orb and slot $index", gap >= 10f - 0.6f)
+        }
         // The orb cell sits in the middle of the bar: 10dp margin and 6dp padding either side.
         assertEquals(360f / 2f, orb.left.value + orb.width.value / 2f, 1f)
     }
@@ -121,7 +127,7 @@ class DockBarTest {
         assertEquals(54f, roomy.notchRadius, 0.01f)
         val tight = orbGeometry(340f, density, slotCount = 5, cellsBefore = 3, breakout = b)
         assertTrue("orb ${tight.diameter}", tight.diameter < 96f)
-        assertTrue("slot ${tight.slotWidth}", tight.slotWidth >= 52f)
+        assertTrue("slot ${tight.slotWidth}", tight.slotWidth >= 48f)
         // Landscape: a 64dp orb rises at most 12dp.
         val land = orbGeometry(900f, density, 4, 2, OrbBreakout(maxDiameter = 64.dp, maxRise = 12.dp))
         assertEquals(64f, land.diameter, 0.01f)

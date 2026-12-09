@@ -26,14 +26,20 @@ private val BackingColor = Color(0xFF0B0B0D).copy(alpha = 0.92f)
 /** A ring dot of the break-out orb at rest; it does not breathe, only the red core does. */
 private const val BREAKOUT_RING_ALPHA = 0.9f
 
+/** The farthest a break-out orb's dot centre may be from the middle, in dot cells (the disc's radius is 4.5). */
+private const val BREAKOUT_DOT_REACH = 4.5f
+
 /** Dot centres in px and each dot's cell, computed once per size and diameter. */
-private class OrbLayout(size: OrbSize, diameterPx: Float) {
+internal class OrbLayout(size: OrbSize, diameterPx: Float) {
     val pitch = diameterPx / size.pattern.size
     val radius = pitch * DOT_FRACTION / 2f
     val count = size.pattern.size * size.pattern.size
     val x = FloatArray(count)
     val y = FloatArray(count)
     val cells = Array(count) { OrbCell.Off }
+
+    /** Whether dot i is drawn: a round orb draws only the dots inside its disc, never the square's corners. */
+    val drawn = BooleanArray(count) { true }
 
     init {
         val n = size.pattern.size
@@ -42,6 +48,16 @@ private class OrbLayout(size: OrbSize, diameterPx: Float) {
             x[i] = (c + 0.5f) * pitch
             y[i] = (r + 0.5f) * pitch
             cells[i] = size.pattern.cell(r, c)
+        }
+        if (size.breakout) {
+            // The disc and the grid share one centre; a dot belongs to it when the whole dot is within 4.5 cells.
+            val centre = diameterPx / 2f
+            val limit = BREAKOUT_DOT_REACH * pitch - radius
+            for (i in 0 until count) {
+                val dx = x[i] - centre
+                val dy = y[i] - centre
+                drawn[i] = dx * dx + dy * dy <= limit * limit
+            }
         }
     }
 }
@@ -117,6 +133,7 @@ fun DotOrb(
         val ringAlpha = if (breakout && !listening) BREAKOUT_RING_ALPHA else OrbCurve.ringAlpha(p)
         if (breakout) drawCircle(color = BackingColor, radius = this.size.minDimension / 2f)
         for (i in 0 until layout.count) {
+            if (!layout.drawn[i]) continue
             val center = Offset(layout.x[i], layout.y[i])
             when (layout.cells[i]) {
                 OrbCell.Core -> drawCircle(

@@ -149,4 +149,29 @@ class OrbFrameTest {
         assertFalse(OrbTiming.isAnimating(OrbMode.Idle, 0, true, burst, continuous = true))
         assertFalse(OrbTiming.isAnimating(OrbMode.Still, 0, false, burst, continuous = true))
     }
+
+    /** The 9x9 orb is round: every dot it draws, whole, lies inside the disc, and the corners are not drawn. */
+    @Test
+    fun breakoutDrawsOnlyDotsInsideTheDisc() {
+        val diameter = 96f
+        val layout = OrbLayout(OrbSize.Breakout, diameter)
+        val centre = diameter / 2f
+        var drawn = 0
+        for (i in 0 until layout.count) {
+            if (!layout.drawn[i]) continue
+            drawn++
+            val dist = kotlin.math.hypot(layout.x[i] - centre, layout.y[i] - centre)
+            assertTrue("dot $i at $dist", dist + layout.radius <= centre + 0.001f)
+        }
+        assertTrue(drawn in 50..70)
+        assertFalse(layout.drawn[0])
+        assertFalse(layout.drawn[8])
+        assertFalse(layout.drawn[80])
+        // The grid's middle is the disc's middle.
+        assertEquals(centre, layout.x[40], 0.001f)
+        assertEquals(centre, layout.y[40], 0.001f)
+        // The old 7x7 orb still draws all its dots.
+        val dock = OrbLayout(OrbSize.Dock, 72f)
+        assertTrue(dock.drawn.all { it })
+    }
 }

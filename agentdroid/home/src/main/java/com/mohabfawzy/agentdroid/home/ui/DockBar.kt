@@ -54,14 +54,17 @@ private val BelowNotch = 6.dp
 /**
  * How the orb breaks out of the dock: its diameter is up to [maxDiameter] (less when the slots need
  * the room: each keeps at least [minSlot]), a third of it above the glass's top edge but never more
- * than [maxRise], with a circular notch [gap] wider than the orb cut into the glass.
+ * than [maxRise], with a circular notch [gap] wider than the orb cut into the glass. The orb's cell is wider
+ * than the orb so the nearest slot icon (4dp inside its own cell) stays [clear] from the notch.
  */
 @Immutable
 data class OrbBreakout(
     val maxDiameter: Dp,
     val maxRise: Dp,
     val gap: Dp = 6.dp,
-    val minSlot: Dp = 52.dp,
+    /** Clear glass kept between the notch and a neighbouring slot's icon. */
+    val clear: Dp = 8.dp,
+    val minSlot: Dp = 48.dp,
     val minDiameter: Dp = 40.dp,
 )
 
@@ -72,6 +75,8 @@ internal class OrbGeometry(
     val slotWidth: Float,
     /** From the start edge of the bar to the orb cell's start edge. */
     val orbStart: Float,
+    /** The orb cell's width: the orb and the room either side for the notch and its clear glass. */
+    val cellWidth: Float,
     val notchRadius: Float,
     /** The glass bar's least height, so the notch never cuts through its lower edge. */
     val minGlassHeight: Float,
@@ -91,16 +96,19 @@ internal fun orbGeometry(
 ): OrbGeometry = with(density) {
     val pad = BarSidePadding.toPx()
     val inner = width - 2f * pad
-    val room = inner - slotCount * breakout.minSlot.toPx()
+    // Slot icons sit 4dp inside their cell; the rest of gap + clear goes to the orb's cell.
+    val margin = (breakout.gap + breakout.clear - 4.dp).toPx().coerceAtLeast(0f)
+    val room = inner - 2f * margin - slotCount * breakout.minSlot.toPx()
     val diameter = min(breakout.maxDiameter.toPx(), room).coerceAtLeast(breakout.minDiameter.toPx())
     val rise = min(breakout.maxRise.toPx(), diameter / 3f)
-    val slotWidth = if (slotCount > 0) max(0f, (inner - diameter) / slotCount) else 0f
+    val slotWidth = if (slotCount > 0) max(0f, (inner - diameter - 2f * margin) / slotCount) else 0f
     val gap = breakout.gap.toPx()
     OrbGeometry(
         diameter = diameter,
         rise = rise,
         slotWidth = slotWidth,
-        orbStart = pad + cellsBefore * slotWidth,
+        orbStart = pad + cellsBefore * slotWidth + margin,
+        cellWidth = diameter + 2f * margin,
         notchRadius = diameter / 2f + gap,
         minGlassHeight = diameter - rise + gap + BelowNotch.toPx(),
     )
@@ -209,6 +217,7 @@ fun DockBar(
         val pad = BarSidePadding.roundToPx()
         val vertical = BarVerticalPadding.roundToPx()
 
+        val margin = ((g.cellWidth - g.diameter) / 2f).roundToInt()
         val cellPlaceables = cells.mapIndexed { index, cell ->
             val measurable = measurables[index + 1]
             if (cell is DockCell.Orb) {
@@ -228,11 +237,11 @@ fun DockBar(
             var x = pad
             cellPlaceables.forEachIndexed { index, placeable ->
                 if (cells[index] is DockCell.Orb) {
-                    placeable.placeRelative(x, 0)
+                    placeable.placeRelative(x + margin, 0)
                 } else {
                     placeable.placeRelative(x, rise + (glassHeight - placeable.height) / 2)
                 }
-                x += if (cells[index] is DockCell.Orb) d else slotWidth
+                x += if (cells[index] is DockCell.Orb) d + 2 * margin else slotWidth
             }
         }
     }

@@ -175,7 +175,7 @@ class OrbBreakoutTest {
     fun fiveSlotsOnANarrowPhoneShrinkTheOrbRatherThanTheSlots() {
         setHome(dockSize = 5)
         val orb = orb()
-        // Each of the 5 slots keeps 52dp: 328 (the bar's inner width) - 260 = 68.
+        // Each of the 5 slots keeps 48dp and the orb's cell has 20dp of margin: 328 - 240 - 20 = 68.
         assertEquals(68f, orb.width.value, 0.6f)
         assertEquals(orb.width.value / 3f, glass().top.value - orb.top.value, 0.6f)
     }
