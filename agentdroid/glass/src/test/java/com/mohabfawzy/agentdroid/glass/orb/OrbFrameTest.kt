@@ -1,6 +1,7 @@
 package com.mohabfawzy.agentdroid.glass.orb
 
 import com.mohabfawzy.agentdroid.glass.theme.DefaultGlassColors
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -107,5 +108,70 @@ class OrbFrameTest {
         assertTrue(OrbTiming.isAnimating(OrbMode.Listening, 10_000_000, false))
         assertFalse(OrbTiming.isAnimating(OrbMode.Listening, 0, true))
         assertFalse(OrbTiming.isAnimating(OrbMode.Idle, 0, true))
+    }
+
+    @Test
+    fun breakoutOrbIsNineByNineAndRound() {
+        val pattern = OrbSize.Breakout.pattern
+        assertEquals(9, pattern.size)
+        assertTrue(OrbSize.Breakout.breakout)
+        assertEquals(96.dp, OrbSize.Breakout.defaultDiameter)
+        // The corners are off: it is a circle, not a square of dots.
+        assertEquals(OrbCell.Off, pattern.cell(0, 0))
+        assertEquals(OrbCell.Core, pattern.cell(4, 4))
+        assertFalse(OrbSize.Dock.breakout)
+    }
+
+    @Test
+    fun breakoutIdleBreathStaysWithinTheDimBand() {
+        assertEquals(0.45f, BreakoutCurve.idleAlpha(0f), 0.001f)
+        assertEquals(0.45f, BreakoutCurve.idleAlpha(1f), 0.001f)
+        var p = 0f
+        while (p <= 1f) {
+            val a = BreakoutCurve.idleAlpha(p)
+            assertTrue("alpha $a at $p", a >= 0.35f - 0.001f && a <= 0.55f + 0.001f)
+            p += 0.01f
+        }
+        assertEquals(0.55f, BreakoutCurve.idleAlpha(0.25f), 0.001f)
+        assertEquals(0.35f, BreakoutCurve.idleAlpha(0.75f), 0.001f)
+        assertEquals(1f, BreakoutCurve.idleScale(0f), 0.001f)
+    }
+
+    @Test
+    fun breakoutIdleIsThreeBreathsThenRestsUnlessSomethingNeedsYou() {
+        assertEquals(9000L, OrbTiming.BREAKOUT_BURST_MS)
+        val burst = OrbTiming.BREAKOUT_BURST_MS
+        assertTrue(OrbTiming.isAnimating(OrbMode.Idle, burst - 1, false, burst))
+        assertFalse(OrbTiming.isAnimating(OrbMode.Idle, burst, false, burst))
+        // Needs you: continuous. Listening: continuous. Reduced motion: never.
+        assertTrue(OrbTiming.isAnimating(OrbMode.Idle, burst * 10, false, burst, continuous = true))
+        assertTrue(OrbTiming.isAnimating(OrbMode.Listening, burst * 10, false, burst))
+        assertFalse(OrbTiming.isAnimating(OrbMode.Idle, 0, true, burst, continuous = true))
+        assertFalse(OrbTiming.isAnimating(OrbMode.Still, 0, false, burst, continuous = true))
+    }
+
+    /** The 9x9 orb is round: every dot it draws, whole, lies inside the disc, and the corners are not drawn. */
+    @Test
+    fun breakoutDrawsOnlyDotsInsideTheDisc() {
+        val diameter = 96f
+        val layout = OrbLayout(OrbSize.Breakout, diameter)
+        val centre = diameter / 2f
+        var drawn = 0
+        for (i in 0 until layout.count) {
+            if (!layout.drawn[i]) continue
+            drawn++
+            val dist = kotlin.math.hypot(layout.x[i] - centre, layout.y[i] - centre)
+            assertTrue("dot $i at $dist", dist + layout.radius <= centre + 0.001f)
+        }
+        assertTrue(drawn in 50..70)
+        assertFalse(layout.drawn[0])
+        assertFalse(layout.drawn[8])
+        assertFalse(layout.drawn[80])
+        // The grid's middle is the disc's middle.
+        assertEquals(centre, layout.x[40], 0.001f)
+        assertEquals(centre, layout.y[40], 0.001f)
+        // The old 7x7 orb still draws all its dots.
+        val dock = OrbLayout(OrbSize.Dock, 72f)
+        assertTrue(dock.drawn.all { it })
     }
 }

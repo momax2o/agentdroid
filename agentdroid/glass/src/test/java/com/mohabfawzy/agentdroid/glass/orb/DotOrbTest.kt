@@ -123,4 +123,59 @@ class DotOrbTest {
         assertFalse(config.contains(SemanticsActions.OnClick))
         assertFalse(config.contains(SemanticsProperties.Role))
     }
+
+    private fun centre(tag: String) = composeTestRule.onNodeWithTag(tag).captureToImage().toPixelMap()
+        .let { it[it.width / 2, it.height / 2] }
+
+    /** The break-out orb's core is dim red when idle and full bright red when something needs you. */
+    @Test(timeout = 10_000)
+    fun breakoutCoreIsDimRedIdleAndFullRedWhenItNeedsYou() {
+        composeTestRule.setContent {
+            GlassTheme(reduceMotion = true) {
+                Column {
+                    DotOrb("idle", Modifier.testTag("idle"), size = OrbSize.Breakout, mode = OrbMode.Idle)
+                    DotOrb(
+                        "needs", Modifier.testTag("needs"),
+                        size = OrbSize.Breakout, mode = OrbMode.Idle, needsYou = true,
+                    )
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+        val idle = centre("idle")
+        val needs = centre("needs")
+        assertTrue("idle core is dim red, was $idle", idle.red in 0.3f..0.65f && idle.green < 0.2f && idle.blue < 0.2f)
+        assertTrue("needs-you core is full red, was $needs", needs.red > 0.95f && needs.green < 0.3f && needs.blue < 0.3f)
+    }
+
+    /** Idle breathing is a burst: 3 breaths of 3 s, then the clock has nothing left to advance. */
+    @Test(timeout = 10_000)
+    fun breakoutIdleBreathStopsAfterTheBurst() {
+        composeTestRule.setContent {
+            GlassTheme(reduceMotion = false) { DotOrb("orb", size = OrbSize.Breakout, mode = OrbMode.Idle) }
+        }
+        composeTestRule.waitForIdle()
+        val settledAt = composeTestRule.mainClock.currentTime
+        assertTrue("three breaths of 3 s, ran $settledAt ms", settledAt >= 9000)
+        composeTestRule.waitForIdle()
+        assertEquals(settledAt, composeTestRule.mainClock.currentTime)
+    }
+
+    /** Backing disc: the orb's corner outside the circle is clear, inside it is near-black. */
+    @Test(timeout = 10_000)
+    fun breakoutOrbSitsOnABlackDisc() {
+        composeTestRule.setContent {
+            GlassTheme(reduceMotion = true) {
+                DotOrb("orb", Modifier.testTag("orb"), size = OrbSize.Breakout, mode = OrbMode.Still)
+            }
+        }
+        composeTestRule.waitForIdle()
+        val px = composeTestRule.onNodeWithTag("orb").captureToImage().toPixelMap()
+        // Just inside the circle at the top, in the gap between two dots, the disc is dark and mostly opaque.
+        val inside = px[(px.width * 5f / 9f).toInt(), 2]
+        // The capture is composited on white: 92% of #0B0B0D over white is about 0.12.
+        assertTrue("disc is near-black, was $inside", inside.red < 0.2f)
+        val corner = px[1, 1]
+        assertTrue("corner is outside the disc, was $corner", corner.red > 0.9f)
+    }
 }

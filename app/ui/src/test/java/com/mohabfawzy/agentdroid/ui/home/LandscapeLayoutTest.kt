@@ -115,17 +115,17 @@ class LandscapeLayoutTest {
         val root = rule.onRoot().getBoundsInRoot().height.value
         val dock = rule.onNodeWithTag(HomeDockTag).getBoundsInRoot().height.value
         assertTrue("dock $dock of $root", dock <= root * 0.25f)
-        // 64dp cell + the bar's 8dp above and below.
-        assertEquals(80f, dock, 0.6f)
+        // 64dp cell + the bar's 8dp above and below, plus the 12dp the orb rises above the bar.
+        assertEquals(80f + 12f, dock, 0.6f)
     }
 
     @Test
     @Config(qualifiers = Portrait)
-    fun portraitDockIsUnchanged() {
+    fun portraitDockCarriesTheRaisedOrb() {
         setHome()
         val dock = rule.onNodeWithTag(HomeDockTag).getBoundsInRoot().height.value
-        // A cell is (360 - 32) / 5 = 65.6dp wide and, being square, tall; plus 8dp above and below.
-        assertEquals(65.6f + 16f, dock, 0.6f)
+        // The 96dp orb rises 32dp above a bar that is 76dp tall (the notch needs the room).
+        assertEquals(32f + 76f, dock, 0.6f)
     }
 
     @Test
@@ -140,12 +140,12 @@ class LandscapeLayoutTest {
 
     @Test
     @Config(qualifiers = Portrait)
-    fun portraitTodayHeightIsUnchanged() {
+    fun portraitTodayHeightLeavesRoomForTheRaisedOrb() {
         setHome()
         val root = rule.onRoot().getBoundsInRoot().height.value
         val content = rule.onNodeWithTag("page_content").getBoundsInRoot().height.value
-        // The chrome is the 48dp dots row and the dock.
-        assertEquals(root - 48f - (65.6f + 16f), content, 0.6f)
+        // The chrome is the 48dp dots row and the dock, raised orb included.
+        assertEquals(root - 48f - (32f + 76f), content, 0.6f)
     }
 
     // ---- Your apps ----
