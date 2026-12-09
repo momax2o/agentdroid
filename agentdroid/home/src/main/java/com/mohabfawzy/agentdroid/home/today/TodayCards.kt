@@ -128,10 +128,14 @@ internal fun renderGreeting(model: GreetingModel, is24h: Boolean, res: Resources
             DayClause.Clear -> res.getString(R.string.home_greeting_clear)
         }
     }
+    // The first clause starts a sentence after "Evening." (clauses are lowercase so
+    // they can also follow ", and"). Scripts without case, like Arabic, are unchanged.
+    val locale = res.configuration.locales[0]
+    val first = clauses[0].replaceFirstChar { if (it.isLowerCase()) it.titlecase(locale) else it.toString() }
     val raw = if (clauses.size >= 2) {
-        res.getString(R.string.home_greeting_two, salutation, clauses[0], clauses[1])
+        res.getString(R.string.home_greeting_two, salutation, first, clauses[1])
     } else {
-        res.getString(R.string.home_greeting_one, salutation, clauses[0])
+        res.getString(R.string.home_greeting_one, salutation, first)
     }
     return unfence(raw)
 }

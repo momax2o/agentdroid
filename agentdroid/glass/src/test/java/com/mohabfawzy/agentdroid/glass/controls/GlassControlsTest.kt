@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.unit.height
@@ -141,6 +142,24 @@ class GlassControlsTest {
         assertFalse("chip label must not overflow", layout.hasVisualOverflow)
         assertTrue(layout.lineCount > 1)
         assertTrue(rule.onNodeWithTag("c").getBoundsInRoot().height > 48.dp)
+    }
+
+    @Test
+    fun chipLabelStaysOnOneLineInAScrollingRow() {
+        // The keyboard filter bar puts chips in a horizontally scrolling Row,
+        // which measures them with unbounded width.
+        rule.setContent {
+            GlassTheme(reduceMotion = false, arabic = false) {
+                androidx.compose.foundation.layout.Row(
+                    Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState())
+                ) {
+                    GlassChip("Online results", selected = false, onClick = {})
+                    GlassChip("App shortcuts", selected = true, onClick = {})
+                }
+            }
+        }
+        assertEquals(1, textLayout("Online results").lineCount)
+        assertEquals(1, textLayout("App shortcuts").lineCount)
     }
 
     @Test

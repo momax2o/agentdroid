@@ -66,8 +66,11 @@ fun GlassChip(
             }
             BasicText(
                 text = text,
+                // No weight: inside a horizontally scrolling row (the keyboard
+                // filter bar) a weighted label gets zero width and wraps per letter.
+                // An unweighted last child still gets the remaining width, so it
+                // wraps normally in a bounded row.
                 style = GlassTheme.typography.chip.copy(color = content),
-                modifier = Modifier.weight(1f, fill = false),
             )
         }
     }

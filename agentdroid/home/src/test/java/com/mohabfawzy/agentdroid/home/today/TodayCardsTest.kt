@@ -97,7 +97,7 @@ class TodayCardsTest {
     fun greetingNotClickableWhenNothingWaits() {
         show { GreetingLine(calmGreeting, is24h = true, staleMinutes = null, onOpenWaiting = null) }
         rule.onAllNodes(hasClickAction()).assertCountEquals(0)
-        rule.onNodeWithText("Morning. the rest of today is clear.").assertExists()
+        rule.onNodeWithText("Morning. The rest of today is clear.").assertExists()
     }
 
     @Test
@@ -114,7 +114,7 @@ class TodayCardsTest {
     @Test
     fun renderGreetingWithoutChips() {
         val rendering = renderGreeting(calmGreeting, is24h = true, res = resources)
-        assertEquals("Morning. the rest of today is clear.", rendering.text)
+        assertEquals("Morning. The rest of today is clear.", rendering.text)
         assertTrue(rendering.chips.isEmpty())
     }
 
