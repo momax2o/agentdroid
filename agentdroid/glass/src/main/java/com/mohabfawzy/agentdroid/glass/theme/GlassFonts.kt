@@ -1,29 +1,40 @@
 package com.mohabfawzy.agentdroid.glass.theme
 
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.text.font.FontWeight
+import com.mohabfawzy.agentdroid.glass.R
 
-/**
- * The three Glass families.
- *
- * TODO(Task 1b: fonts pending owner OK): this is the one place the real bundled
- * fonts plug in. Replace the three bodies below with:
- *  - doto: `FontFamily(Font(R.font.doto, FontWeight(800), variationSettings =
- *    FontVariation.Settings(FontVariation.weight(800))))`
- *  - hostGrotesk: the variable `R.font.host_grotesk` at weights 400/500/600/700,
- *    each with `FontVariation.Settings(FontVariation.weight(w))`
- *  - plexArabic: the four static `R.font.ibm_plex_sans_arabic_*` files, mapped to
- *    400/500/600/700 (Doto's 800 resolves to the Bold file)
- *
- * Until then each family is a different system family, so code that swaps a
- * style from one to another (the Arabic swap) is still genuinely tested.
- */
+/** The three bundled Glass families (see FONTS.md). */
+@OptIn(ExperimentalTextApi::class)
 object GlassFonts {
-    /** Dot-matrix display face. Stand-in: monospace. */
-    val doto: FontFamily = FontFamily.Monospace
+    /** Dot-matrix display face, variable, pinned to weight 800. */
+    val doto: FontFamily = FontFamily(
+        Font(
+            R.font.doto,
+            FontWeight(800),
+            variationSettings = FontVariation.Settings(FontVariation.weight(800)),
+        ),
+    )
 
-    /** Text face. Stand-in: sans-serif. */
-    val hostGrotesk: FontFamily = FontFamily.SansSerif
+    /** Text face: variable font at 400/500/600/700. */
+    val hostGrotesk: FontFamily = FontFamily(
+        listOf(400, 500, 600, 700).map { w ->
+            Font(
+                R.font.host_grotesk,
+                FontWeight(w),
+                variationSettings = FontVariation.Settings(FontVariation.weight(w)),
+            )
+        },
+    )
 
-    /** Arabic-script face. Stand-in: the platform default. */
-    val plexArabic: FontFamily = FontFamily.Default
+    /** Arabic-script face: static files; Doto's 800 resolves to Bold. */
+    val plexArabic: FontFamily = FontFamily(
+        Font(R.font.ibm_plex_sans_arabic_regular, FontWeight.Normal),
+        Font(R.font.ibm_plex_sans_arabic_medium, FontWeight.Medium),
+        Font(R.font.ibm_plex_sans_arabic_semibold, FontWeight.SemiBold),
+        Font(R.font.ibm_plex_sans_arabic_bold, FontWeight.Bold),
+    )
 }

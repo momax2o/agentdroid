@@ -164,11 +164,12 @@ fun GlassMaterialTheme(
 ) {
     GlassTheme(reduceMotion = reduceMotion, arabic = arabic) {
         val scheme = remember { glassColorScheme() }
-        val typography = glassMaterialTypography(GlassTheme.typography)
+        val glassTypography = GlassTheme.typography
+        val typography = remember(glassTypography) { glassMaterialTypography(glassTypography) }
         val motion = remember(reduceMotion) { glassMotionScheme(reduceMotion) }
         MaterialExpressiveTheme(
             colorScheme = scheme,
-            typography = remember(arabic) { typography },
+            typography = typography,
             shapes = GlassMaterialShapes,
             motionScheme = motion,
             content = content,

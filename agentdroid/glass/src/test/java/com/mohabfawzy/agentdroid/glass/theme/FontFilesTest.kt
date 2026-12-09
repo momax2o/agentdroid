@@ -2,13 +2,11 @@ package com.mohabfawzy.agentdroid.glass.theme
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Test
 import java.io.File
 import java.security.MessageDigest
 
 // Plain JVM: reads the module's source tree (Gradle runs tests in the module dir).
-@Ignore("Task 1b: fonts pending owner OK")
 class FontFilesTest {
     private val main = File("src/main")
     private val fonts = listOf(
