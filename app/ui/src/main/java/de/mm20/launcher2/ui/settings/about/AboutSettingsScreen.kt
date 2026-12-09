@@ -96,10 +96,10 @@ fun AboutSettingsScreen() {
                 Preference(
                     icon = R.drawable.github,
                     title = "GitHub",
-                    summary = "github.com/MM2-0/Kvaesitso",
+                    summary = "github.com/momax2o/agentdroid",
                     onClick = {
                         context.startActivity(Intent(Intent.ACTION_VIEW).apply {
-                            data = "https://github.com/MM2-0/Kvaesitso".toUri()
+                            data = "https://github.com/momax2o/agentdroid".toUri()
                         })
                     }
                 )
