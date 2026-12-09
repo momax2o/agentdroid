@@ -103,7 +103,7 @@ class RemovalActions(
 
     /** Non-cancellable: the offer commits the previous hold, and that must finish. */
     private suspend fun offer(label: String, hidden: Set<String>, commit: suspend () -> Unit) {
-        withContext(NonCancellable) { undo.offer(label, timeoutMillis, hidden, UndoQueue.OnLeave.Commit, commit) }
+        withContext(NonCancellable) { undo.offer(label, timeoutMillis, hidden, UndoQueue.OnLeave.Commit, commit = commit) }
     }
 }
 

@@ -235,4 +235,25 @@ class UndoQueueTest {
         assertEquals(emptyList<String>(), log)
         assertTrue(q.hiddenKeys.value.isEmpty())
     }
+
+    @Test
+    fun undoRunsOnUndoOnce() = runBlocking {
+        val q = queue()
+        val id = q.offer("x", 5_000, setOf("k"), onUndo = { log += "undone" }) { log += "committed" }
+        q.undo(id)
+        q.undo(id)
+        q.expire(id)
+        assertEquals(listOf("undone"), log)
+    }
+
+    @Test
+    fun expiredNeverRunsOnUndo() = runBlocking {
+        val q = queue()
+        val first = q.offer("one", 5_000, setOf("a"), onUndo = { log += "undone1" }) { log += "c1" }
+        q.expire(first)
+        q.undo(first) // late: already committed
+        q.offer("two", 5_000, setOf("b"), onUndo = { log += "undone2" }) { log += "c2" }
+        q.offer("three", 5_000, setOf("c")) { log += "c3" } // displaces "two": commits it, never undoes it
+        assertEquals(listOf("c1", "c2"), log)
+    }
 }

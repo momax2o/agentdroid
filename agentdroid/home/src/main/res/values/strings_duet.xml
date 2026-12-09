@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Plan 5a: the Claude Duet section, waiting list and thread. Its own file, so strings.xml is untouched.
+     English only for now; Arabic comes in Plan 7. -->
+<resources>
+    <string name="duet_source">Duet</string>
+    <string name="duet_section_title">Claude Duet</string>
+    <string name="duet_claude">Claude</string>
+    <string name="duet_you">You</string>
+    <string name="duet_you_replied">You replied</string>
+    <string name="duet_new_reply">New reply</string>
+    <string name="duet_reply_hint">Reply to Claude</string>
+    <string name="duet_send">Send</string>
+    <string name="duet_sending">Sending…</string>
+    <string name="duet_open">Open</string>
+    <string name="duet_open_in_claude">Open in Claude</string>
+    <string name="duet_answer_in_claude">Claude is asking you to choose: %1$s. Answer this in Claude.</string>
+    <string name="duet_access_off_title">Notification access is off</string>
+    <string name="duet_access_off_body">Duet messages show here once Agentdroid can read notifications. They stay on your phone.</string>
+    <string name="duet_turn_on">Turn on</string>
+    <string name="duet_empty">No Duet messages right now. New ones from Claude Duet show up here.</string>
+    <string name="duet_live_only">Shows Duet messages while their notifications are live.</string>
+    <string name="duet_nothing_waiting">Nothing is waiting on you.</string>
+    <string name="duet_reply_gone">This message is gone from Duet, so nothing was sent. Open Claude to reply.</string>
+    <string name="duet_reply_failed">Couldn\'t send. Try again, or open Claude.</string>
+    <string name="duet_open_failed">Couldn\'t open Claude Duet.</string>
+    <string name="duet_back">Back</string>
+    <string name="duet_close">Close</string>
+    <!-- A row for a screen reader: title, status words, the whole last message. -->
+    <string name="duet_row_a11y">%1$s, %2$s, %3$s</string>
+    <!-- The same, when the row has no status. -->
+    <string name="duet_row_a11y_plain">%1$s, %2$s</string>
+    <!-- "Claude · 9:41" above a Claude bubble. -->
+    <string name="duet_sender_time">%1$s · %2$s</string>
+</resources>

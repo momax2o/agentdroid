@@ -2,6 +2,8 @@ package com.mohabfawzy.agentdroid.home.agents
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -507,5 +509,44 @@ class AgentsPageTest {
             }
         }
         rule.onAllNodesWithText("Pair with MausBot on your PC").assertCountEquals(0)
+    }
+
+    // --- leading (Plan 5a) --------------------------------------------------------------------------------
+
+    private fun showWithLeading(state: AgentsState) {
+        rule.setContent {
+            GlassTheme(reduceMotion = true) {
+                AgentsContent(
+                    state = state,
+                    canPair = false,
+                    listState = rememberLazyListState(),
+                    onOpen = {},
+                    onStop = {},
+                    onSend = { _, _ -> },
+                    onRetry = {},
+                    onPair = {},
+                    leading = {
+                        item(key = "lead") { Box(Modifier.testTag("lead").height(40.dp).fillMaxWidth()) }
+                    },
+                    nowMillis = { TestAgents.Now },
+                )
+            }
+        }
+    }
+
+    @Test
+    fun leadingRendersAboveEmptyState() {
+        showWithLeading(AgentsState.NotPaired)
+        val lead = rule.onNodeWithTag("lead").getBoundsInRoot()
+        val title = rule.onNodeWithText("Pair with MausBot on your PC").getBoundsInRoot()
+        assertTrue("lead ${lead.top} above title ${title.top}", lead.top < title.top)
+    }
+
+    @Test
+    fun leadingRendersAboveAgentRows() {
+        showWithLeading(connected)
+        val lead = rule.onNodeWithTag("lead").getBoundsInRoot()
+        val row = rule.onNodeWithTag(agentRowTag("w")).getBoundsInRoot()
+        assertTrue("lead ${lead.top} above row ${row.top}", lead.top < row.top)
     }
 }

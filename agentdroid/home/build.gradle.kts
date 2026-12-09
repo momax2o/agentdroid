@@ -66,6 +66,8 @@ dependencies {
     implementation(libs.androidx.compose.material3)
 
     implementation(project(":agentdroid:core"))
+    // DuetSession and ReplyResult appear in the seam's public API, so :app:ui sees them through here.
+    api(project(":agentdroid:duet"))
     // data and glass types (HomeSettings, OrbMode) appear in this module's public API.
     api(project(":agentdroid:data"))
     api(project(":agentdroid:glass"))

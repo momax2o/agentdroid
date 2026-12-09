@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -250,6 +251,7 @@ fun AgentsContent(
     onSend: (agentId: String?, text: String) -> Unit,
     onRetry: () -> Unit,
     onPair: () -> Unit,
+    leading: LazyListScope.() -> Unit = {},
     modifier: Modifier = Modifier,
     notice: String? = null,
     onDismissNotice: () -> Unit = {},
@@ -276,6 +278,8 @@ fun AgentsContent(
             contentPadding = PaddingValues(horizontal = PageSidePadding, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            // First in every state: Plan 5a's Duet section sits above the pairing steps and the agent rows.
+            leading()
             if (state is AgentsState.NotPaired) {
                 item(key = "empty") { PairEmptyState(canPair = canPair, onPair = onPair) }
             } else {

@@ -42,7 +42,7 @@ class UndoQueue(
 
     data class Pending(val id: Long, val label: String, val expiresAtMillis: Long, val hiddenKeys: Set<String>)
 
-    private class Held(val pending: Pending, val onLeave: OnLeave, val commit: suspend () -> Unit)
+    private class Held(val pending: Pending, val onLeave: OnLeave, val onUndo: () -> Unit, val commit: suspend () -> Unit)
 
     private val lock = Any()
     private var held: Held? = null
@@ -71,6 +71,7 @@ class UndoQueue(
         timeoutMillis: Long,
         hiddenKeys: Set<String>,
         onLeave: OnLeave = OnLeave.Drop,
+        onUndo: () -> Unit = {},
         commit: suspend () -> Unit,
     ): Long {
         val previous: Held?
@@ -79,7 +80,7 @@ class UndoQueue(
             previous = held?.takeIf { startCommitLocked(it) }
             id = ++lastId
             val pending = Pending(id, label, now() + timeoutMillis, hiddenKeys)
-            held = Held(pending, onLeave, commit)
+            held = Held(pending, onLeave, onUndo, commit)
             _current.value = pending
             publishHiddenLocked()
         }
@@ -87,14 +88,19 @@ class UndoQueue(
         return id
     }
 
-    /** The user pressed Undo: drop the offer. Its commit never runs. */
+    /**
+     * The user pressed Undo: drop the offer. Its commit never runs, and its `onUndo` runs once
+     * (outside the lock). Expiry and a displacing offer never call it.
+     */
     fun undo(id: Long) {
+        val dropped: Held
         synchronized(lock) {
-            if (held?.pending?.id != id) return
+            dropped = held?.takeIf { it.pending.id == id } ?: return
             held = null
             _current.value = null
             publishHiddenLocked()
         }
+        dropped.onUndo()
     }
 
     /** The hold ran out: commit the offer if it is still the current one. */
