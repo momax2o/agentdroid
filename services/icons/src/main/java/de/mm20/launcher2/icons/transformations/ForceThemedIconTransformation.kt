@@ -4,6 +4,9 @@ import de.mm20.launcher2.icons.*
 
 internal class ForceThemedIconTransformation : LauncherIconTransformation {
     override suspend fun transform(icon: StaticLauncherIcon): StaticLauncherIcon {
+        // A foreground that is solid (or empty) would tint to a flat blob: keep the real icon.
+        val fg = icon.foregroundLayer
+        if (fg is StaticIconLayer && !SilhouetteCheck.isSilhouette(fg.icon)) return icon
         return StaticLauncherIcon(
             foregroundLayer = asThemed(icon.foregroundLayer),
             backgroundLayer = ColorLayer(0),

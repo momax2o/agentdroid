@@ -22,6 +22,7 @@ import de.mm20.launcher2.icons.ColorLayer
 import de.mm20.launcher2.icons.LauncherIcon
 import de.mm20.launcher2.icons.StaticIconLayer
 import de.mm20.launcher2.icons.StaticLauncherIcon
+import de.mm20.launcher2.icons.SilhouetteCheck
 import de.mm20.launcher2.icons.TintedIconLayer
 import de.mm20.launcher2.icons.TransparentLayer
 import de.mm20.launcher2.ktx.getSerialNumber
@@ -107,7 +108,7 @@ internal data class LauncherApp(
 
                 } ?: return null
             if (icon is AdaptiveIconDrawable) {
-                if (themed && isAtLeastApiLevel(33) && icon.monochrome != null) {
+                if (themed && isAtLeastApiLevel(33) && icon.monochrome?.let { SilhouetteCheck.isSilhouette(it) } == true) {
                     return StaticLauncherIcon(
                         foregroundLayer = TintedIconLayer(
                             scale = 1.5f,

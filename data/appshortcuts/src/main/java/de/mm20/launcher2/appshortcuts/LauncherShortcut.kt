@@ -126,7 +126,7 @@ internal data class LauncherShortcut(
             }
         } ?: return null
         if (icon is AdaptiveIconDrawable) {
-            if (themed && isAtLeastApiLevel(33) && icon.monochrome != null) {
+            if (themed && isAtLeastApiLevel(33) && icon.monochrome?.let { SilhouetteCheck.isSilhouette(it) } == true) {
                 return StaticLauncherIcon(
                     foregroundLayer = TintedIconLayer(
                         scale = 1f,
