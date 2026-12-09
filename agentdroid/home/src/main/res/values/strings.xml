@@ -186,6 +186,15 @@
     <string name="artifacts_failed_unpin">Couldn\'t unpin %1$s. Try again.</string>
     <string name="artifacts_open_unavailable">Nothing to open: this artifact has no web link.</string>
     <string name="artifacts_no_browser">No browser app found to open this link.</string>
+    <string name="artifacts_pin_target">Pin to Artifacts</string>
+    <string name="artifacts_pin_heading">Pin this artifact</string>
+    <string name="artifacts_pin_title_hint">Title</string>
+    <string name="artifacts_pin_button">Pin to Artifacts</string>
+    <string name="artifacts_pin_cancel">Cancel</string>
+    <string name="artifacts_pin_no_link">There\'s no web link to pin in what you shared.</string>
+    <string name="artifacts_pinned">Pinned to Artifacts</string>
+    <string name="artifacts_updated">Updated in Artifacts</string>
+    <string name="artifacts_pin_refused">Couldn\'t pin that link. Try again.</string>
 
     <!-- Drawer -->
     <string name="drawer_for_now">For now</string>

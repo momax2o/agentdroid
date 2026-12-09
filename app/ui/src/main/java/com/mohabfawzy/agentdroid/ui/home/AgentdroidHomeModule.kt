@@ -32,9 +32,8 @@ val agentdroidHomeModule = module {
             androidContext().getString(R.string.duet_claude),
         )
     }
-    single<ArtifactSource> {
-        PrefsArtifactSource(get(), { System.currentTimeMillis() }, { UUID.randomUUID().toString() })
-    }
+    single { PrefsArtifactSource(get(), { System.currentTimeMillis() }, { UUID.randomUUID().toString() }) }
+    single<ArtifactSource> { get<PrefsArtifactSource>() }
     single<ArtifactSurface> { BrowserArtifactSurface } // Plan 5 replaces
     single<PinnedChatCard> { NoPinnedChatCard } // Plan 5 replaces
 }
