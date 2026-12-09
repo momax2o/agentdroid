@@ -11,6 +11,7 @@ import com.mohabfawzy.agentdroid.home.seams.NoAgentSource
 import com.mohabfawzy.agentdroid.home.seams.NoPinnedChatCard
 import com.mohabfawzy.agentdroid.home.seams.PinnedChatCard
 import com.mohabfawzy.agentdroid.home.seams.WaitingSource
+import com.mohabfawzy.agentdroid.ui.artifacts.ArtifactSelection
 import com.mohabfawzy.agentdroid.ui.duet.DuetWaitingSource
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
@@ -34,6 +35,7 @@ val agentdroidHomeModule = module {
     }
     single { PrefsArtifactSource(get(), { System.currentTimeMillis() }, { UUID.randomUUID().toString() }) }
     single<ArtifactSource> { get<PrefsArtifactSource>() }
+    single { ArtifactSelection() }
     single<ArtifactSurface> { BrowserArtifactSurface } // Plan 5 replaces
     single<PinnedChatCard> { NoPinnedChatCard } // Plan 5 replaces
 }

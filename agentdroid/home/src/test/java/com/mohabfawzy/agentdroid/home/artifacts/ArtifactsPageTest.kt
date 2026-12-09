@@ -423,4 +423,30 @@ class ArtifactsPageTest {
         assertNull(ArtifactLinks.host("javascript:alert(1)"))
         assertFalse(ArtifactLinks.host("https://example.com/path?q=1")!!.contains("/"))
     }
+
+    @Test
+    fun requestedArtifactIsSelectedThenTheRequestIsConsumed() {
+        val source = FakeArtifactSource(
+            listOf(
+                PinnedArtifact("a", "Alpha", "https://claude.ai/public/artifacts/a"),
+                PinnedArtifact("b", "Beta", "https://claude.ai/public/artifacts/b"),
+            ),
+        )
+        var consumed = 0
+        rule.setContent {
+            GlassTheme(reduceMotion = true) {
+                ArtifactsPage(
+                    source = source,
+                    surface = RecordingSurface(),
+                    queue = queue(),
+                    undoTimeoutMillis = 5_000L,
+                    pageVisible = true,
+                    requestedId = "b",
+                    onRequestConsumed = { consumed++ },
+                )
+            }
+        }
+        rule.onNodeWithTag(artifactTabTag("b")).assert(isSelected())
+        assertEquals(1, consumed)
+    }
 }
