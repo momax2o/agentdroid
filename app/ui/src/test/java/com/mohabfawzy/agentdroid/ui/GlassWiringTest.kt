@@ -15,6 +15,7 @@ import de.mm20.launcher2.ui.locals.LocalDarkTheme
 import de.mm20.launcher2.ui.theme.LauncherTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -60,17 +61,20 @@ class GlassWiringTest {
     }
 
     @Test
-    fun badgeColoursFollowTheRedRule() {
-        val red = Color(0xFFFF3B30) to Color(0xFF000000)
+    fun badgeColoursAreNeverRed() {
+        val neutral = DefaultGlassColors.textPrimary to DefaultGlassColors.onActionFill
 
-        // A number badge and a plain dot need you: red with black text.
+        // A number badge and a plain dot are an app's notification count: white with black text, not red.
         val number = BadgeData(number = 3)
         assertTrue(number.hasNumberOrIsDot())
-        assertEquals(red, badgeColors(number.hasNumberOrIsDot(), DefaultGlassColors))
+        assertEquals(neutral, badgeColors(number.hasNumberOrIsDot(), DefaultGlassColors))
+
+        assertGrayscale("number container", neutral.first)
+        assertNotEquals(DefaultGlassColors.needsYou, neutral.first)
 
         val dot = BadgeData()
         assertTrue(dot.hasNumberOrIsDot())
-        assertEquals(red, badgeColors(dot.hasNumberOrIsDot(), DefaultGlassColors))
+        assertEquals(neutral, badgeColors(dot.hasNumberOrIsDot(), DefaultGlassColors))
 
         // An icon badge is neutral: grey container, primary text colour.
         val icon = BadgeData(icon = BadgeIcon(android.R.drawable.ic_lock_lock))

@@ -2,6 +2,7 @@ package de.mm20.launcher2.ui.component
 
 import android.icu.text.NumberFormat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,10 +36,11 @@ import kotlin.math.roundToInt
 private val NeutralBadgeContainer = Color(0xFF2A2A2B)
 
 /**
- * True when the badge shows a count or is a plain dot: those mean "this needs
- * you" and are red. An icon badge or a progress ring (a download, say) does
- * not need the owner, so it stays neutral grey. A count wins over a progress
- * ring, because the count is what gets drawn as text.
+ * True when the badge shows a count or is a plain dot (an app's notification count).
+ * It is white so it stands out against the dark tile; an icon badge or a progress ring
+ * (a download, say) stays neutral grey. A count wins over a progress ring, because
+ * the count is what gets drawn as text. Red is reserved for "needs you" (the Glass
+ * NeedsYouBadge), which an app's notification count is not.
  */
 internal fun Badge.hasNumberOrIsDot(): Boolean {
     if (icon != null) return false
@@ -48,12 +50,13 @@ internal fun Badge.hasNumberOrIsDot(): Boolean {
 }
 
 /**
- * (container, content) colours for a badge. Number or dot: [GlassColors.needsYou]
- * on [GlassColors.onNeedsYou]. Icon or progress: #2A2A2B with [GlassColors.textPrimary].
+ * (container, content) colours for a badge. Number or dot: [GlassColors.textPrimary]
+ * on [GlassColors.onActionFill], never red. Icon or progress: #2A2A2B with
+ * [GlassColors.textPrimary].
  */
 internal fun badgeColors(hasNumberOrIsDot: Boolean, colors: GlassColors): Pair<Color, Color> =
     if (hasNumberOrIsDot) {
-        colors.needsYou to colors.onNeedsYou
+        colors.textPrimary to colors.onActionFill
     } else {
         NeutralBadgeContainer to colors.textPrimary
     }
@@ -69,7 +72,9 @@ fun Badge(
         tonalElevation = 1.dp,
         modifier = modifier.size(size),
         color = containerColor,
-        shape = CircleShape
+        shape = CircleShape,
+        // A dark ring keeps the white badge apart from a light icon or wallpaper.
+        border = BorderStroke(1.5.dp, GlassTheme.colors.wallpaperBase),
     ) {
         Box(
             contentAlignment = Alignment.Center
