@@ -11,7 +11,7 @@ import java.util.UUID
 @Serializable
 @ConsistentCopyVisibility
 data class LauncherSettingsData internal constructor(
-    val schemaVersion: Int = 7,
+    val schemaVersion: Int = 8,
 
     val uiColorScheme: ColorScheme = ColorScheme.Dark,
     @Serializable(with = UUIDSerializer::class)
@@ -129,7 +129,7 @@ data class LauncherSettingsData internal constructor(
     val iconsShape: IconShape = IconShape.RoundedSquare,
     val iconsAdaptify: Boolean = false,
     val iconsThemed: Boolean = true,
-    val iconsForceThemed: Boolean = true,
+    val iconsForceThemed: Boolean = false,
     val iconsPack: String? = null,
     @Deprecated("Use iconsThemed instead")
     val iconsPackThemed: Boolean = false,

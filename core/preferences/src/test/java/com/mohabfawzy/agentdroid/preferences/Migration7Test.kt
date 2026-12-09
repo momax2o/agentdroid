@@ -56,6 +56,10 @@ class Migration7Test {
 
     @Test
     fun freshInstallIsGlass() {
-        assertGlassValues(LauncherSettingsData())
+        // Schema 8 (Migration8) since: same Glass values, but native icons for apps
+        // with no themed icon.
+        assertGlassValues(LauncherSettingsData().copy(schemaVersion = 7, iconsForceThemed = true))
+        assertEquals(8, LauncherSettingsData().schemaVersion)
+        assertFalse(LauncherSettingsData().iconsForceThemed)
     }
 }
