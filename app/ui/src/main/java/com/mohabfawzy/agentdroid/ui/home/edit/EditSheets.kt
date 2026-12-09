@@ -74,7 +74,9 @@ import de.mm20.launcher2.ui.launcher.sheets.WidgetPickerSheet
 import de.mm20.launcher2.widgets.Widget
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import com.mohabfawzy.agentdroid.ai.R as AiR
 import com.mohabfawzy.agentdroid.home.R as HomeR
+import com.mohabfawzy.agentdroid.ui.ai.AiSettingsActivity
 
 /** Test tags of the Pages sheet: `"<prefix><PageRef.key>"`. */
 const val PagesUpTag = "pages_up_"
@@ -86,6 +88,7 @@ const val PagesAddTag = "pages_add"
 
 /** Test tags of the Home settings sheet. */
 const val SettingsAiTag = "settings_ai"
+const val SettingsClaudeTag = "settings_claude"
 const val SettingsKeyboardTag = "settings_keyboard"
 const val SettingsAllTag = "settings_all"
 const val SettingsDockTagPrefix = "settings_dock_"
@@ -411,6 +414,7 @@ fun HomeSettingsSheet(
 ) {
     val settings by prefs.settings.collectAsState(initial = null)
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     EditSheetWindow(onDismiss) {
         val s = settings ?: return@EditSheetWindow
         HomeSettingsSheetContent(
@@ -420,6 +424,7 @@ fun HomeSettingsSheet(
             onDockSize = { size -> scope.launch { prefs.updateSettings { it.copy(dockSize = size) } } },
             onOpenKeyboardChange = onOpenKeyboardChange,
             onAllSettings = onAllSettings,
+            onClaudeSettings = { context.startActivity(Intent(context, AiSettingsActivity::class.java)) },
         )
     }
 }
@@ -433,6 +438,7 @@ internal fun HomeSettingsSheetContent(
     onDockSize: (Int) -> Unit,
     onOpenKeyboardChange: (Boolean) -> Unit,
     onAllSettings: () -> Unit,
+    onClaudeSettings: () -> Unit = {},
 ) {
     Column(
         modifier = Modifier
@@ -448,6 +454,13 @@ internal fun HomeSettingsSheetContent(
             checked = settings.aiEnabled,
             onCheckedChange = onAiChange,
             modifier = Modifier.testTag(SettingsAiTag),
+        )
+        GlassButton(
+            text = stringResource(AiR.string.ai_home_settings_claude),
+            onClick = onClaudeSettings,
+            style = GlassButtonStyle.Secondary,
+            icon = GlassIcons.Spark,
+            modifier = Modifier.fillMaxWidth().testTag(SettingsClaudeTag),
         )
         BasicText(
             text = stringResource(HomeR.string.home_settings_dock),

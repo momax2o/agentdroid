@@ -70,6 +70,7 @@ import com.mohabfawzy.agentdroid.ui.home.edit.ItemEditSheetHost
 import com.mohabfawzy.agentdroid.ui.home.edit.ReplaceLeaveEmptyTag
 import com.mohabfawzy.agentdroid.ui.home.edit.ReplaceSheetContent
 import com.mohabfawzy.agentdroid.ui.home.edit.SettingsAiTag
+import com.mohabfawzy.agentdroid.ui.home.edit.SettingsClaudeTag
 import com.mohabfawzy.agentdroid.ui.home.edit.SettingsDockTagPrefix
 import com.mohabfawzy.agentdroid.ui.home.edit.SettingsKeyboardTag
 import kotlinx.coroutines.flow.first
@@ -299,6 +300,29 @@ class EditModeTest {
         rule.onNodeWithTag(SettingsAiTag).performClick()
         rule.waitForIdle()
         assertTrue("and back on", runBlocking { store.data.first() }.settings.aiEnabled)
+    }
+
+    @Test
+    fun claudeSettingsRowOpensTheSettingsActivity() {
+        val store = storeOf(HomeSettings())
+        rule.setContent {
+            GlassTheme(reduceMotion = true) {
+                HomeSettingsSheet(
+                    prefs = AgentdroidPrefs(store),
+                    openKeyboard = false,
+                    onOpenKeyboardChange = {},
+                    onAllSettings = {},
+                    onDismiss = {},
+                )
+            }
+        }
+        rule.waitForIdle()
+        rule.onNodeWithTag(SettingsClaudeTag).performClick()
+        val started = org.robolectric.Shadows.shadowOf(androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()).nextStartedActivity
+        assertEquals(
+            com.mohabfawzy.agentdroid.ui.ai.AiSettingsActivity::class.java.name,
+            started.component?.className,
+        )
     }
 
     @Test

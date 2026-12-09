@@ -134,6 +134,14 @@
     <string name="ai_settings_clear">Clear chat history</string>
     <string name="ai_settings_clear_confirm">Delete every chat on this phone? This can\'t be undone. Usage totals stay.</string>
     <string name="ai_settings_cleared">Chat history cleared.</string>
+    <string name="ai_settings_key_locked">Unlock your phone to use the key.</string>
+    <string name="ai_settings_key_replace_confirm">Replace the saved key ending …%1$s with the one ending …%2$s?</string>
+    <string name="ai_settings_key_saved_kept">Key saved. Your clipboard still holds it: clear it yourself.</string>
+    <string name="ai_settings_key_write_failed">Couldn\'t save the key. Try again.</string>
+    <string name="ai_settings_test_ok_no_first">Connected to %1$s · done %2$s s</string>
+    <string name="ai_model_default_mark">Default</string>
+    <string name="ai_settings_privacy_local">Chats stay on this phone and aren\'t backed up.</string>
+    <string name="ai_dialog_replace">Replace</string>
     <string name="ai_dialog_cancel">Cancel</string>
     <string name="ai_dialog_remove">Remove</string>
     <string name="ai_dialog_delete">Delete</string>

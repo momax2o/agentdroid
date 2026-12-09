@@ -1,8 +1,12 @@
 package de.mm20.launcher2.ui.settings.main
 
+import android.content.Intent
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.navigation3.runtime.NavKey
+import com.mohabfawzy.agentdroid.ai.R as AiR
+import com.mohabfawzy.agentdroid.ui.ai.AiSettingsActivity
 import de.mm20.launcher2.ui.R
 import de.mm20.launcher2.ui.component.preferences.Preference
 import de.mm20.launcher2.ui.component.preferences.PreferenceCategory
@@ -26,6 +30,7 @@ data object MainRoute: NavKey
 @Composable
 fun MainSettingsScreen() {
     val backStack = LocalBackStack.current
+    val context = LocalContext.current
     PreferenceScreen(
         title = stringResource(R.string.settings),
     ) {
@@ -45,6 +50,15 @@ fun MainSettingsScreen() {
                     summary = stringResource(id = R.string.preference_screen_homescreen_summary),
                     onClick = {
                         backStack.add(HomescreenSettingsRoute)
+                    }
+                )
+                // Agentdroid: Claude's own screen (key, model, voice, usage).
+                Preference(
+                    icon = R.drawable.auto_awesome_24dp,
+                    title = stringResource(id = AiR.string.ai_settings_title),
+                    summary = stringResource(id = AiR.string.ai_settings_entry_summary),
+                    onClick = {
+                        context.startActivity(Intent(context, AiSettingsActivity::class.java))
                     }
                 )
                 Preference(
