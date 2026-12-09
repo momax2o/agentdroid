@@ -77,4 +77,20 @@ class ResolvedHomeTest {
         assertTrue(layout.grid.any { it.item == HomeItem.Folder("f") })
         assertEquals(ResolvedItem.Stack("st"), resolved.grid.single().item)
     }
+
+    @Test
+    fun untouchableCellsAreStacksAndUnresolvedOnly() {
+        val layout = HomeLayout(
+            grid = listOf(
+                GridEntry("app", 0, 0, 0, item = HomeItem.App("app://a:a")),
+                GridEntry("gone", 0, 1, 0, item = HomeItem.App("app://gone:gone")),
+                GridEntry("stack", 0, 0, 1, spanX = 4, item = HomeItem.Stack("s1")),
+                GridEntry("other", 1, 2, 2, item = HomeItem.Stack("s2")),
+            ),
+        )
+        val resolved = layout.resolve<String> { key -> if (key == "app://gone:gone") null else key }
+        // A plain app tile consumes the press itself, so the gap around it is empty space.
+        assertEquals(listOf("stack", "gone"), resolved.untouchableOn(0).map { it.id })
+        assertEquals(listOf("other"), resolved.untouchableOn(1).map { it.id })
+    }
 }

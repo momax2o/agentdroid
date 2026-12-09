@@ -25,6 +25,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpRect
@@ -530,5 +532,54 @@ class AppsGridPageTest {
         rule.onAllNodes(hasTestTag("p0") or hasTestTag("p1") or hasTestTag("p2") or hasTestTag("p3"), true)
             .assertCountEquals(4)
         rule.onAllNodesWithTag("p4", true).assertCountEquals(0)
+    }
+
+    /**
+     * A long press in the gap around an icon (inside its cell) opens edit mode; on the icon
+     * it does not. The page's detector reads cells only for stacks and unresolved entries.
+     */
+    @Test
+    fun longPressInTheGapAroundAnIconIsEmptySpace() {
+        var longPresses = 0
+        val resolved = resolve(HomeLayout(grid = listOf(appEntry("a", 0, 0))))
+        val clickableCells = AppsGridCells(
+            app = { app -> Box(Modifier.size(40.dp).testTag("cell_${app.key}").clickable { }) },
+            stack = plainCells.stack,
+            folderPreview = plainCells.folderPreview,
+        )
+        rule.setContent {
+            val density = LocalDensity.current
+            GlassTheme(reduceMotion = true) {
+                Box(
+                    Modifier
+                        .size(width = 360.dp, height = 600.dp)
+                        .testTag("page")
+                        .homeEmptySpaceGestures(
+                            isEmptyAt = { offset ->
+                                isEmptyAtPage(
+                                    offset = offset,
+                                    pageSize = IntSize((360 * density.density).toInt(), (600 * density.density).toInt()),
+                                    left = 0, top = 0, right = 0, bottom = 0,
+                                    size = size,
+                                    occupied = resolved.untouchableOn(0),
+                                )
+                            },
+                            onLongPress = { longPresses++ },
+                            onDoubleTap = {},
+                        ),
+                ) {
+                    AppsGridContent(
+                        page = 0, resolved = resolved, editMode = false, cells = clickableCells,
+                        modifier = Modifier.size(width = 360.dp, height = 600.dp),
+                        onEditTap = {}, folderSheet = { _, _, _ -> },
+                    )
+                }
+            }
+        }
+        // The cell of "a" is 82x100dp at (16, 0); its 40dp icon is centred in it. (20, 5) is in the cell, off the icon.
+        rule.onNodeWithTag("page").performTouchInput { longClick(Offset(20.dp.toPx(), 5.dp.toPx())) }
+        rule.runOnIdle { assertEquals("the gap in the cell", 1, longPresses) }
+        rule.onNodeWithTag("cell_app://a").performTouchInput { longClick(center) }
+        rule.runOnIdle { assertEquals("on the icon", 1, longPresses) }
     }
 }

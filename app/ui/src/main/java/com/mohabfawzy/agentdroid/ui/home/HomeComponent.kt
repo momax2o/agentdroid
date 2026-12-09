@@ -387,7 +387,7 @@ internal class HomeComponent : ScaffoldComponent(), KoinComponent {
                     var pageSize by remember { mutableStateOf(IntSize.Zero) }
                     val isApps = page.ref.kind == PageKind.Apps
                     val occupied = remember(ui.resolved, page.ref) {
-                        if (isApps) ui.resolved.occupiedOn(page.ref.appsIndex) else emptyList()
+                        if (isApps) ui.resolved.untouchableOn(page.ref.appsIndex) else emptyList()
                     }
                     val isToday = page.ref.kind == PageKind.Today
                     val isEmptyAt: (Offset) -> Boolean = { offset ->

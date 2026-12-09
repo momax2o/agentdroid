@@ -25,6 +25,15 @@ data class ResolvedHome<T>(
     /** Every grid entry of [page], drawn or not: the cells that are taken. */
     fun occupiedOn(page: Int): List<GridEntry> =
         (grid.map { it.entry } + unresolved).filter { it.page == page }
+
+    /**
+     * The cells of [page] where a long press on empty space must NOT open edit mode even if
+     * nothing consumed it: widget stacks (their widgets own the touch) and entries that draw
+     * nothing. An app or a folder is not listed: its tile consumes the press where it is
+     * clickable, so the gap between an icon and its cell edge counts as empty space.
+     */
+    fun untouchableOn(page: Int): List<GridEntry> =
+        (grid.filter { it.item is ResolvedItem.Stack }.map { it.entry } + unresolved).filter { it.page == page }
 }
 
 /**
