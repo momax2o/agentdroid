@@ -42,7 +42,8 @@ private val MinLetterHeight = 16.dp
  * a pointer shortcut hidden from TalkBack, and the letter headers (headings) are
  * the readable, scalable way to navigate.
  */
-private const val MaxFontScale = 1.2f
+// 1.0: the real Host Grotesk line is ~1.3x its size, so 16sp at 1.2x overflowed a slot.
+private const val MaxFontScale = 1.0f
 
 /**
  * The A-Z strip on the trailing edge of the drawer. Press or drag on a letter to

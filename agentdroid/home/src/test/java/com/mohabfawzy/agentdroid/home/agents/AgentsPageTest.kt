@@ -30,6 +30,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
@@ -270,6 +271,7 @@ class AgentsPageTest {
     @Test
     fun stopSeparated16dpFromChip() {
         showContent(connected)
+        rule.onNodeWithTag(agentRowTag("w")).performScrollTo()
         val chip = rule.onNodeWithTag(agentStatusTag("w"), useUnmergedTree = true).getBoundsInRoot()
         val stop = rule.onNodeWithContentDescription("Stop Dev").getBoundsInRoot()
         val gap = stop.left - chip.right
@@ -354,11 +356,13 @@ class AgentsPageTest {
     @Test
     fun rowsAndStopSurviveDoubleFontScale() {
         showContent(connected, fontScale = 2f)
-        // At 2x only the first rows are on screen: the list composes what it shows.
+        // At 2x only the first rows are on screen (real fonts make rows taller): scroll each into view first.
         for (agent in listOf(TestAgents.working, TestAgents.needsYou)) {
+            rule.onNodeWithTag(agentRowTag(agent.id)).performScrollTo()
             val bounds = rule.onNodeWithTag(agentRowTag(agent.id)).getBoundsInRoot()
             assertTrue("${agent.name} row is ${bounds.height} tall", bounds.height >= 56.dp - 0.5.dp)
         }
+        rule.onNodeWithTag(agentRowTag("w")).performScrollTo()
         val chip = rule.onNodeWithTag(agentStatusTag("w"), useUnmergedTree = true).getBoundsInRoot()
         val stop = rule.onNodeWithContentDescription("Stop Dev").getBoundsInRoot()
         assertTrue("gap ${stop.left - chip.right}", stop.left - chip.right >= 16.dp - 0.5.dp)
