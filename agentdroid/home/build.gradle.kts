@@ -73,5 +73,7 @@ dependencies {
     api(project(":agentdroid:glass"))
 
     testImplementation(libs.bundles.compose.tests)
+    // PrefsArtifactSourceTest builds AgentdroidPrefs over an in-memory DataStore.
+    testImplementation(libs.androidx.datastore)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
