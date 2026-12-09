@@ -41,6 +41,8 @@ import com.mohabfawzy.agentdroid.glass.icons.GlassIcons
 import com.mohabfawzy.agentdroid.glass.surface.GlassCard
 import com.mohabfawzy.agentdroid.glass.surface.IconTile
 import com.mohabfawzy.agentdroid.glass.theme.GlassTheme
+import com.mohabfawzy.agentdroid.glass.theme.wallpaperMeta
+import com.mohabfawzy.agentdroid.glass.theme.wallpaperBody
 import com.mohabfawzy.agentdroid.home.R
 import com.mohabfawzy.agentdroid.home.agents.AgentsSectionHeader
 import com.mohabfawzy.agentdroid.home.agents.StatusChip
@@ -71,7 +73,7 @@ fun LazyListScope.duetSection(state: DuetUiState, onOpen: (sessionId: String) ->
             item(key = "duet-empty") {
                 BasicText(
                     text = stringResource(R.string.duet_empty),
-                    style = GlassTheme.typography.body.copy(color = GlassTheme.colors.textSecondary),
+                    style = GlassTheme.typography.wallpaperBody,
                 )
             }
         } else {
@@ -81,7 +83,7 @@ fun LazyListScope.duetSection(state: DuetUiState, onOpen: (sessionId: String) ->
         }
     }
     item(key = "duet-footer") {
-        BasicText(text = stringResource(R.string.duet_live_only), style = GlassTheme.typography.meta)
+        BasicText(text = stringResource(R.string.duet_live_only), style = GlassTheme.typography.wallpaperMeta)
     }
 }
 
@@ -187,7 +189,7 @@ fun DuetAccessCard(onTurnOn: () -> Unit, modifier: Modifier = Modifier) {
         Spacer(Modifier.size(8.dp))
         BasicText(
             text = stringResource(R.string.duet_access_off_body),
-            style = typography.body.copy(color = GlassTheme.colors.textSecondary),
+            style = GlassTheme.typography.wallpaperBody,
         )
         Spacer(Modifier.size(16.dp))
         GlassButton(

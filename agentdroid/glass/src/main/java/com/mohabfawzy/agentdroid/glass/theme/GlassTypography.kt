@@ -1,6 +1,9 @@
 package com.mohabfawzy.agentdroid.glass.theme
 
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -59,3 +62,16 @@ fun glassTypography(arabic: Boolean): GlassTypography {
     )
 }
 
+
+/**
+ * Text that sits directly on the wallpaper (hints, empty-state lines), where the grey meta and
+ * secondary tokens can vanish on a bright photo. Primary colour plus a soft dark halo, the same
+ * size and weight as the style it replaces; never blur or RenderEffect.
+ */
+fun TextStyle.onWallpaper(): TextStyle = copy(
+    color = DefaultGlassColors.textPrimary,
+    shadow = Shadow(color = Color.Black.copy(alpha = 0.75f), offset = Offset(0f, 1f), blurRadius = 6f),
+)
+
+val GlassTypography.wallpaperBody: TextStyle get() = body.onWallpaper()
+val GlassTypography.wallpaperMeta: TextStyle get() = meta.onWallpaper()

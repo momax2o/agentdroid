@@ -35,6 +35,7 @@ import com.mohabfawzy.agentdroid.glass.controls.GlassButton
 import com.mohabfawzy.agentdroid.glass.icons.GlassIcons
 import com.mohabfawzy.agentdroid.glass.surface.GlassCard
 import com.mohabfawzy.agentdroid.glass.theme.GlassTheme
+import com.mohabfawzy.agentdroid.glass.theme.wallpaperMeta
 import com.mohabfawzy.agentdroid.home.R
 
 /** Test tag of the top bar (the title row, or the remove zone while dragging). */
@@ -192,7 +193,7 @@ private fun EditBarItem(
         )
         BasicText(
             text = text,
-            style = GlassTheme.typography.meta.copy(color = colors.textSecondary),
+            style = GlassTheme.typography.wallpaperMeta,
         )
     }
 }

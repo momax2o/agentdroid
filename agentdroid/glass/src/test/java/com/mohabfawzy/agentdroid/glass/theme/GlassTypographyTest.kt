@@ -98,4 +98,15 @@ class GlassTypographyTest {
         assertTrue(GlassFonts.hostGrotesk != GlassFonts.plexArabic)
         assertTrue(GlassFonts.doto != GlassFonts.plexArabic)
     }
+
+    @Test
+    fun wallpaperTextIsPrimaryWithAHaloAndKeepsItsSize() {
+        for (s in listOf(t.wallpaperBody, t.wallpaperMeta)) {
+            assertEquals(DefaultGlassColors.textPrimary, s.color)
+            assertTrue("needs a halo", s.shadow != null && s.shadow!!.color.alpha >= 0.5f)
+            assertTrue(s.fontSize >= 14.sp)
+        }
+        assertEquals(t.meta.fontSize, t.wallpaperMeta.fontSize)
+        assertEquals(t.body.fontSize, t.wallpaperBody.fontSize)
+    }
 }

@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mohabfawzy.agentdroid.glass.theme.GlassMotion
 import com.mohabfawzy.agentdroid.glass.theme.GlassTheme
+import com.mohabfawzy.agentdroid.glass.theme.wallpaperMeta
 import com.mohabfawzy.agentdroid.home.ui.EditBottomBar
 import com.mohabfawzy.agentdroid.home.ui.EditTopBar
 import com.mohabfawzy.agentdroid.ui.home.edit.DragLayer
@@ -270,10 +271,7 @@ internal fun EditModeContent(
                     )
                     BasicText(
                         text = stringResource(HomeR.string.home_edit_hint),
-                        style = GlassTheme.typography.meta.copy(
-                            color = GlassTheme.colors.textSecondary,
-                            textAlign = TextAlign.Center,
-                        ),
+                        style = GlassTheme.typography.wallpaperMeta.copy(textAlign = TextAlign.Center),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 4.dp),

@@ -65,6 +65,7 @@ import com.mohabfawzy.agentdroid.glass.controls.GlassChip
 import com.mohabfawzy.agentdroid.glass.icons.GlassIcons
 import com.mohabfawzy.agentdroid.glass.surface.GlassSheet
 import com.mohabfawzy.agentdroid.glass.theme.GlassTheme
+import com.mohabfawzy.agentdroid.glass.theme.wallpaperBody
 import com.mohabfawzy.agentdroid.home.R
 import com.mohabfawzy.agentdroid.home.agents.NoticeLine
 import com.mohabfawzy.agentdroid.home.seams.ArtifactSource
@@ -244,7 +245,7 @@ private fun ArtifactsEmptyState(canPin: Boolean, modifier: Modifier = Modifier) 
 private fun PinUnavailableLine() {
     BasicText(
         text = stringResource(R.string.artifacts_pin_unavailable),
-        style = GlassTheme.typography.body.copy(color = GlassTheme.colors.textSecondary),
+        style = GlassTheme.typography.wallpaperBody,
     )
 }
 

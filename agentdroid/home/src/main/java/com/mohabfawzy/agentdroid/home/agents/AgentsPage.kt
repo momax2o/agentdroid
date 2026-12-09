@@ -69,6 +69,7 @@ import com.mohabfawzy.agentdroid.glass.controls.GlassTextField
 import com.mohabfawzy.agentdroid.glass.icons.GlassIcons
 import com.mohabfawzy.agentdroid.glass.surface.GlassCard
 import com.mohabfawzy.agentdroid.glass.theme.GlassTheme
+import com.mohabfawzy.agentdroid.glass.theme.wallpaperBody
 import com.mohabfawzy.agentdroid.home.R
 import com.mohabfawzy.agentdroid.home.seams.AgentSource
 import com.mohabfawzy.agentdroid.home.seams.AgentStatus
@@ -586,7 +587,7 @@ internal fun PairEmptyState(canPair: Boolean, onPair: () -> Unit, modifier: Modi
         } else {
             BasicText(
                 text = stringResource(R.string.agents_pair_unavailable),
-                style = typography.body.copy(color = GlassTheme.colors.textSecondary),
+                style = typography.wallpaperBody,
             )
         }
     }
@@ -635,7 +636,7 @@ fun TellBar(
 internal fun NoticeLine(text: String, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     BasicText(
         text = text,
-        style = GlassTheme.typography.body.copy(color = GlassTheme.colors.textSecondary),
+        style = GlassTheme.typography.wallpaperBody,
         modifier = modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 48.dp)
