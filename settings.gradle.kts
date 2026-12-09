@@ -33,6 +33,7 @@ include(":agentdroid:glass")
 include(":agentdroid:data")
 include(":agentdroid:ai")
 include(":agentdroid:home")
+include(":agentdroid:duet")
 
 include(":data:appshortcuts")
 include(":data:customattrs")
