@@ -35,6 +35,7 @@ fun Preference(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 56.dp)
             .clip(MaterialTheme.shapes.extraSmall)
             .clickable(enabled = enabled, onClick = onClick)
             .background(containerColor)

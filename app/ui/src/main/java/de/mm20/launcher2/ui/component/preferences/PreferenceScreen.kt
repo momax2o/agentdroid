@@ -30,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import com.mohabfawzy.agentdroid.glass.theme.GlassTheme
 import de.mm20.launcher2.ui.R
 import de.mm20.launcher2.ui.component.dragndrop.LazyDragAndDropColumn
 import de.mm20.launcher2.ui.component.dragndrop.LazyDragAndDropListState
@@ -85,7 +86,7 @@ fun PreferenceScreen(
                 scrollBehavior = scrollBehavior,
             )
         },
-        containerColor = MaterialTheme.colorScheme.surfaceContainer
+        containerColor = GlassTheme.colors.sheetBottom.copy(alpha = 1f)
     ) {
         LazyColumn(
             modifier = Modifier
@@ -125,7 +126,7 @@ fun DragAndDropPreferenceScreen(
                 scrollBehavior = scrollBehavior,
             )
         },
-        containerColor = MaterialTheme.colorScheme.surfaceContainer
+        containerColor = GlassTheme.colors.sheetBottom.copy(alpha = 1f)
     ) {
         LazyDragAndDropColumn(
             modifier = Modifier
@@ -160,8 +161,8 @@ private fun PreferenceScreenTopBar(
     CenterAlignedTopAppBar(
         title = title,
         colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            containerColor = GlassTheme.colors.sheetBottom.copy(alpha = 1f),
+            scrolledContainerColor = GlassTheme.colors.sheetBottom.copy(alpha = 1f),
         ),
         navigationIcon = {
             IconButton(onClick = {
