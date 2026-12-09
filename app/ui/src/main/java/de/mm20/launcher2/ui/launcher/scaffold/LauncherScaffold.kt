@@ -1125,9 +1125,14 @@ internal fun LauncherScaffold(
             }
         }
 
+        // Short landscape window with the keyboard up: the search-actions row (Web search, ...) would
+        // stack on the bar and leave the results no height, so it is left out until the keyboard goes.
+        val shownSearchActions =
+            if (WindowInsets.isImeVisible && !keyboardFilterBarFits(LocalConfiguration.current)) emptyList()
+            else searchActions
         val searchBarHeight by animateDpAsState(
             if (state.isSearchBarHidden) 0.dp
-            else if (searchActions.isEmpty()) 56.dp
+            else if (shownSearchActions.isEmpty()) 56.dp
             else 104.dp
         )
 
@@ -1438,7 +1443,7 @@ internal fun LauncherScaffold(
                     searchBarOffset = { state.currentSearchBarOffset.roundToInt() },
                     style = config.searchBarStyle,
                     focused = state.isSearchBarFocused,
-                    actions = searchActions,
+                    actions = shownSearchActions,
                     level = { state.searchBarLevel },
                     bottomSearchBar = config.searchBarPosition == SearchBarPosition.Bottom,
                     onFocusChange = {

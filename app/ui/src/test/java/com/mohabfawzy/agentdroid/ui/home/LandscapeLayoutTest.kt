@@ -1,6 +1,11 @@
 package com.mohabfawzy.agentdroid.ui.home
 
 import android.content.res.Configuration
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.draggable2D
+import androidx.compose.foundation.gestures.rememberDraggable2DState
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.aspectRatio
@@ -227,6 +232,84 @@ class LandscapeLayoutTest {
         rule.setContent { Page(360, 600) }
         // Row 5 of 100dp cells, the 76dp cell centred in it: top at 500 + 12.
         assertEquals(512f, rule.onNodeWithTag("cell_app://a0_5").getBoundsInRoot().top.value, 0.6f)
+    }
+
+    /**
+     * Like the scaffold: a draggable2D parent (its drag opens search/the drawer at the grid's
+     * bottom edge) that only sees what the grid's own scroll leaves over.
+     */
+    @Test
+    @Config(qualifiers = Landscape)
+    fun dragUpInAnEmptyGapScrollsTheGridAndLeavesTheParentAlone() {
+        val scroll = ScrollState(0)
+        var parentDrags = 0
+        rule.setContent {
+            GlassTheme(reduceMotion = true) {
+                Box(
+                    Modifier
+                        .size(width = 914.dp, height = 260.dp)
+                        .draggable2D(rememberDraggable2DState { parentDrags++ })
+                        .testTag("page"),
+                ) {
+                    AppsGridContent(
+                        page = 0,
+                        resolved = twelveApps,
+                        editMode = false,
+                        cells = cells,
+                        modifier = Modifier.fillMaxSize(),
+                        scroll = scroll,
+                        folderSheet = { _, _, _ -> },
+                    )
+                }
+            }
+        }
+        // x = 700dp is in column 3, which holds no app: an empty gap.
+        rule.onNodeWithTag("page").performTouchInput {
+            swipe(Offset(700f, 200f), Offset(700f, 120f), durationMillis = 300)
+        }
+        rule.waitForIdle()
+        assertTrue("grid scrolled ${scroll.value}", scroll.value > 0)
+        assertEquals("parent drag", 0, parentDrags)
+    }
+
+    @Test
+    @Config(qualifiers = Landscape)
+    fun overscrollOfADragThatBeganInsideTheGridNeverReachesTheParent() {
+        val scroll = ScrollState(0)
+        var parentDrags = 0
+        rule.setContent {
+            GlassTheme(reduceMotion = true) {
+                Box(
+                    Modifier
+                        .size(width = 914.dp, height = 260.dp)
+                        .nestedScroll(object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+                            override fun onPostScroll(
+                                consumed: Offset,
+                                available: Offset,
+                                source: androidx.compose.ui.input.nestedscroll.NestedScrollSource,
+                            ): Offset {
+                                // The scaffold only reacts to the finger's own leftover, not to a fling's.
+                                if (available.y != 0f && source == androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput) parentDrags++
+                                return Offset.Zero
+                            }
+                        })
+                        .testTag("page"),
+                ) {
+                    AppsGridContent(
+                        page = 0, resolved = twelveApps, editMode = false, cells = cells,
+                        modifier = Modifier.fillMaxSize(), scroll = scroll, folderSheet = { _, _, _ -> },
+                    )
+                }
+            }
+        }
+        // 10dp short of the bottom, then a 100dp drag up: 90dp is left over at the edge.
+        rule.runOnIdle { kotlinx.coroutines.runBlocking { scroll.scrollTo(scroll.maxValue - 10) } }
+        rule.onNodeWithTag("page").performTouchInput {
+            swipe(Offset(700f, 200f), Offset(700f, 100f), durationMillis = 300)
+        }
+        rule.waitForIdle()
+        assertEquals(scroll.maxValue, scroll.value)
+        assertEquals("parent saw the leftover", 0, parentDrags)
     }
 
     @Test

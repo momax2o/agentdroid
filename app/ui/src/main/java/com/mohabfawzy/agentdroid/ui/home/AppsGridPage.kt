@@ -5,6 +5,11 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -235,7 +240,13 @@ internal fun AppsGridContent(
                 modifier = Modifier
                     .fillMaxSize()
                     // Landscape: the rows keep [minCellHeight] and the grid scrolls (see HomeGridLayout).
-                    .then(if (minCellHeight > 0.dp) Modifier.verticalScroll(scroll) else Modifier)
+                    .then(
+                        if (minCellHeight > 0.dp) {
+                            Modifier.nestedScroll(remember(scroll) { SwallowOverscroll(scroll) }).verticalScroll(scroll)
+                        } else {
+                            Modifier
+                        },
+                    )
                     .padding(horizontal = AppsPageSidePadding)
                     .then(dropTarget),
                 minCellHeight = minCellHeight,
@@ -309,6 +320,35 @@ internal fun AppsGridContent(
                 LaunchedEffect(openFolderId) { openFolderId = null }
             }
         }
+    }
+}
+
+/**
+ * A drag that began with the grid still scrollable is the grid's alone: what is left over once
+ * it reaches its bottom (or top) edge is swallowed instead of reaching Home's swipe-up (search)
+ * and swipe-down (shade) gestures, which fire only from a drag that begins at the edge, as on
+ * Today. Flings are not touched.
+ */
+private class SwallowOverscroll(private val scroll: ScrollState) : NestedScrollConnection {
+    private var swallow = false
+    private var dragging = false
+
+    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+        if (source == NestedScrollSource.UserInput && !dragging) {
+            dragging = true
+            val atEdge = if (available.y < 0f) !scroll.canScrollForward else !scroll.canScrollBackward
+            swallow = !atEdge
+        }
+        return Offset.Zero
+    }
+
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset =
+        if (source == NestedScrollSource.UserInput && swallow) Offset(0f, available.y) else Offset.Zero
+
+    override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+        dragging = false
+        swallow = false
+        return Velocity.Zero
     }
 }
 
