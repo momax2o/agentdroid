@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home-screen import (spec 8.10). English only for now. -->
+<resources>
+    <string name="import_title">Import your home screen</string>
+    <string name="import_close">Close</string>
+    <string name="import_settings_entry">Import my home screen</string>
+
+    <!-- No key -->
+    <string name="import_no_key">Add your Claude API key to start.</string>
+    <string name="import_no_key_why">Claude reads your screenshots with your own key. Nothing is sent without it.</string>
+    <string name="import_open_claude_settings">Open Claude settings</string>
+
+    <!-- Intro -->
+    <string name="import_intro_steps">Take a screenshot of each home page. If a folder holds apps you want, open it and screenshot that too. Then pick them here.</string>
+    <string name="import_intro_not_sent">Picking them sends nothing. You will see exactly what goes where, and you decide.</string>
+    <string name="import_pick">Pick screenshots</string>
+
+    <!-- Consent -->
+    <string name="import_consent_title">Send these to Claude?</string>
+    <string name="import_consent_count">%1$d screenshots picked</string>
+    <string name="import_consent_body">These images are sent to Claude (Anthropic) with your API key so it can read app names and where they sit. They can show widget contents, notification badges and your wallpaper. They are not saved by Agentdroid.</string>
+    <string name="import_consent_not_yet">Nothing has been sent yet.</string>
+    <string name="import_consent_remove">Remove screenshot %1$d</string>
+    <string name="import_consent_thumb">Screenshot %1$d</string>
+    <string name="import_send">Send to Claude</string>
+    <string name="import_cancel">Cancel</string>
+
+    <!-- Reading and errors -->
+    <string name="import_reading">Claude is reading your screenshots…</string>
+    <string name="import_unreadable">Claude answered, but not in a form Agentdroid could use. Nothing has changed.</string>
+    <string name="import_retry">Try again</string>
+    <string name="import_back">Back</string>
+
+    <!-- Report -->
+    <string name="import_report_title">Import report</string>
+    <string name="import_report_method">Read by Claude from %1$d screenshots you picked.</string>
+    <string name="import_report_sent">%1$d images were sent to Claude (Anthropic). Agentdroid did not keep them.</string>
+    <string name="import_report_not_applied">Nothing has changed yet.</string>
+    <string name="import_report_applied">Your home screen has been replaced. Undo puts the old one back.</string>
+    <string name="import_report_undone">Your previous home screen is back.</string>
+    <string name="import_report_nothing">Nothing usable was read, so there is nothing to apply.</string>
+
+    <string name="import_section_imported">Imported</string>
+    <string name="import_imported_pages">Your apps pages: %1$d</string>
+    <string name="import_imported_apps">Apps placed: %1$d</string>
+    <string name="import_imported_dock">Dock: %1$d items</string>
+    <string name="import_imported_dock_unread">Dock: not read from your screenshots, so your current dock stays as it is</string>
+    <string name="import_imported_dock_unmatched">Dock: none of its apps could be matched, so your current dock stays as it is</string>
+    <string name="import_imported_folders">Folders: %1$d</string>
+
+    <string name="import_section_matched">Matched to installed apps</string>
+    <string name="import_matched_named">%1$s is %2$s</string>
+    <string name="import_matched_guess">%1$s looks like %2$s (a guess: check it)</string>
+
+    <string name="import_section_changed">Changed</string>
+    <string name="import_change_moved">%1$s moved from page %2$d, row %3$d, column %4$d to page %5$d, row %6$d, column %7$d</string>
+    <string name="import_change_position_not_read">%1$s (page %2$d): position not read, placed in the next free spot</string>
+    <string name="import_change_extra_page">Page %1$d held more than a page fits, so the rest went on one more page after it</string>
+    <string name="import_change_dock_size">Dock size changed from %1$d to %2$d</string>
+    <string name="import_change_widget">A widget (%1$s, %2$d by %3$d cells) was on page %4$d. It was not added: choose a widget in edit mode</string>
+    <string name="import_change_widget_unnamed">A widget (%1$d by %2$d cells) was on page %3$d. It was not added: choose a widget in edit mode</string>
+    <string name="import_change_kept_stacks">Your %1$d widget stacks were kept</string>
+
+    <string name="import_section_unreadable">Could not read</string>
+    <string name="import_unreadable_icon">An icon on page %1$d had no readable name</string>
+    <string name="import_unreadable_icon_at">An icon on page %1$d, row %2$d, column %3$d had no readable name</string>
+    <string name="import_unreadable_dock_icon">Dock icon %1$d had no readable name</string>
+    <string name="import_unreadable_folder">Folder %1$s: its contents were not shown, so it was not created</string>
+    <string name="import_unreadable_folder_page">Folder %1$s (page %2$d): its contents were not shown, so it was not created</string>
+    <string name="import_unreadable_folder_orphan">A screenshot of the folder %1$s was read, but no folder with that name was on a page</string>
+
+    <string name="import_section_unmatched">Not placed</string>
+    <string name="import_unmatched_not_installed">%1$s is not installed</string>
+    <string name="import_unmatched_ambiguous">%1$s matches more than one installed app</string>
+    <string name="import_unmatched_no_room">%1$s did not fit in the dock</string>
+    <string name="import_place_page">page %1$d</string>
+    <string name="import_place_dock">dock</string>
+    <string name="import_place_folder">folder %1$s</string>
+    <string name="import_unmatched_where">%1$s (%2$s)</string>
+
+    <string name="import_section_unsupported">Not supported</string>
+    <string name="import_unsupported_shortcut">Shortcut %1$s (page %2$d)</string>
+    <string name="import_unsupported_shortcut_dock">Shortcut %1$s (dock)</string>
+    <string name="import_unsupported_always">Wallpaper, icon packs and gestures are not imported.</string>
+
+    <string name="import_confirm">Confirm</string>
+    <string name="import_undo">Undo</string>
+    <string name="import_done">Done</string>
+</resources>
