@@ -70,6 +70,7 @@ fun DuetListContent(
     onTurnOn: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    notice: String? = null,
 ) {
     Column(modifier.fillMaxSize().padding(horizontal = SheetSidePadding)) {
         AgentsSectionHeader(
@@ -97,6 +98,21 @@ fun DuetListContent(
                         }
                     }
                 }
+            }
+        }
+        if (notice != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Image(
+                    painter = painterResource(GlassIcons.Alert),
+                    contentDescription = null,
+                    modifier = Modifier.testTag(DuetErrorIconTag).size(16.dp),
+                    colorFilter = ColorFilter.tint(GlassTheme.colors.textSecondary),
+                )
+                Spacer(Modifier.width(8.dp))
+                BasicText(text = notice, style = GlassTheme.typography.meta.copy(color = GlassTheme.colors.textSecondary))
             }
         }
         GlassButton(

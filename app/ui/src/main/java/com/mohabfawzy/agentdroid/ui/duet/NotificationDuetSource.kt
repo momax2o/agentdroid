@@ -15,6 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 
 /**
@@ -26,10 +27,12 @@ class NotificationDuetSource(
     private val store: DuetStore,
     private val actions: DuetActions,
 ) : DuetSource {
-    private val accessEnabled = MutableStateFlow(DuetAccess.isEnabled(context))
+    // A counter, not a boolean: a StateFlow ignores a re-set of an equal value, and the setting is
+    // re-read whenever either input emits (resume, or the listener disconnecting).
+    private val accessTick = MutableStateFlow(0)
 
-    override val state: Flow<DuetUiState> = combine(store.state, accessEnabled) { duet, access ->
-        if (access || duet.listenerConnected) DuetUiState.Live(duet.sessions) else DuetUiState.AccessOff
+    override val state: Flow<DuetUiState> = combine(store.state, accessTick) { duet, _ ->
+        if (duet.listenerConnected || DuetAccess.isEnabled(context)) DuetUiState.Live(duet.sessions) else DuetUiState.AccessOff
     }
 
     override suspend fun reply(sessionId: String, text: String): ReplyResult =
@@ -46,7 +49,7 @@ class NotificationDuetSource(
     }
 
     override fun refreshAccess() {
-        accessEnabled.value = DuetAccess.isEnabled(context)
+        accessTick.update { it + 1 }
     }
 
     internal fun accessSettingsIntent(): Intent =

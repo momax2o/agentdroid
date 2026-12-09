@@ -48,6 +48,19 @@ class NotificationDuetSourceTest {
     }
 
     @Test
+    fun disconnectWithAccessRevokedShowsAccessOff() = runBlocking {
+        val key = ComponentName(context.packageName, NotificationService::class.java.name).flattenToString()
+        source // built before access is granted
+        store.onConnected(emptyList())
+        Settings.Secure.putString(context.contentResolver, "enabled_notification_listeners", key)
+        source.refreshAccess()
+        assertTrue(source.state.first() is DuetUiState.Live)
+        Settings.Secure.putString(context.contentResolver, "enabled_notification_listeners", "")
+        store.onDisconnected()
+        assertEquals(DuetUiState.AccessOff, source.state.first())
+    }
+
+    @Test
     fun listenerClassNameIsReal() {
         val intent = source.accessSettingsIntent()
         assertEquals(

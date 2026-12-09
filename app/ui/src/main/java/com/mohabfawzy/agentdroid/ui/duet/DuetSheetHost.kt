@@ -11,8 +11,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -44,7 +48,7 @@ import org.koin.compose.koinInject
 
 /** The Duet sheet on Home: the controller and source come from Koin, the hold from Home's undo queue. */
 @Composable
-fun DuetSheetHost(setScaffoldLocked: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+fun DuetSheetHost(setScaffoldLocked: (Boolean) -> Unit, editMode: Boolean, modifier: Modifier = Modifier) {
     DuetSheetHostContent(
         controller = koinInject(),
         source = koinInject(),
@@ -52,6 +56,7 @@ fun DuetSheetHost(setScaffoldLocked: (Boolean) -> Unit, modifier: Modifier = Mod
         timeoutMillis = LocalUndoTimeoutMillis.current,
         setScaffoldLocked = setScaffoldLocked,
         modifier = modifier,
+        blocked = editMode,
     )
 }
 
@@ -69,6 +74,7 @@ internal fun DuetSheetHostContent(
     setScaffoldLocked: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     isKeyguardLocked: (() -> Boolean)? = null,
+    blocked: Boolean = false,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -81,11 +87,35 @@ internal fun DuetSheetHostContent(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { source.refreshAccess() }
 
     val lockNow by rememberUpdatedState(setScaffoldLocked)
-    val open = request != null
+    // Edit mode owns the scaffold lock: the sheet never opens over it, and a request made while
+    // blocked is dropped so it does not pop out after Done.
+    val open = request != null && !blocked
+    LaunchedEffect(blocked, request) { if (blocked && request != null) controller.close() }
+    // Saved, so a restored process (empty controller, scaffold restored locked) can unlock what
+    // this host locked.
+    var didLock by rememberSaveable { mutableStateOf(false) }
     DisposableEffect(open) {
-        if (open) lockNow(true)
-        onDispose { if (open) lockNow(false) }
+        if (open) {
+            didLock = true
+            lockNow(true)
+        }
+        onDispose {
+            if (open) {
+                didLock = false
+                lockNow(false)
+            }
+        }
     }
+    LaunchedEffect(Unit) {
+        if (!open && didLock) {
+            didLock = false
+            lockNow(false)
+        }
+    }
+
+    // Shown on the sheet when a held reply could not be sent and the unsent text was kept.
+    var notice by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(open) { if (!open) notice = null }
 
     val drafts = remember { mutableStateMapOf<String, String>() }
     val held = remember { mutableStateMapOf<String, String>() }
@@ -106,6 +136,7 @@ internal fun DuetSheetHostContent(
         held[id] = text
         drafts[id] = ""
         errors.remove(id)
+        notice = null
         scope.launch {
             withContext(NonCancellable) {
                 queue.offer(
@@ -131,8 +162,11 @@ internal fun DuetSheetHostContent(
                                 errors.remove(id)
                             }
                             ReplyResult.Gone -> {
+                                // Keep the text; say so where the owner will see it.
                                 held.remove(id)
-                                errors[id] = goneText
+                                drafts[id] = text
+                                notice = goneText
+                                if (controller.request.value == null) controller.showList()
                             }
                             ReplyResult.Failed -> {
                                 held.remove(id)
@@ -146,7 +180,8 @@ internal fun DuetSheetHostContent(
         }
     }
 
-    val current = request ?: return
+    if (!open) return
+    val current = request!!
     val live = (state as? DuetUiState.Live)?.sessions.orEmpty()
     val session = (current as? DuetSheetRequest.Session)?.let { r -> live.firstOrNull { it.id == r.id } }
     val fromList = (current as? DuetSheetRequest.Session)?.fromList == true
@@ -176,7 +211,7 @@ internal fun DuetSheetHostContent(
                     session = session,
                     draft = drafts[session.id].orEmpty(),
                     held = held[session.id],
-                    error = errors[session.id],
+                    error = errors[session.id] ?: notice,
                     onDraftChange = { drafts[session.id] = it },
                     onSend = { send(session.id) },
                     onOpenInClaude = { source.openInClaude(session.id) },
@@ -185,6 +220,7 @@ internal fun DuetSheetHostContent(
             } else {
                 DuetListContent(
                     state = state,
+                    notice = notice,
                     onOpen = controller::showSession,
                     onTurnOn = source::openAccessSettings,
                     onClose = controller::close,

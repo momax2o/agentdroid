@@ -4,6 +4,8 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.test.assertIsDisplayed
@@ -59,19 +61,25 @@ class DuetSheetHostTest {
 
     private val owner = TestOwner().apply { registry.currentState = Lifecycle.State.RESUMED }
 
-    private fun show(withToast: Boolean = false, locked: Boolean = false) {
+    private fun show(withToast: Boolean = false, locked: Boolean = false, blocked: Boolean = false) {
         keyguardLocked = locked
-        rule.setContent {
+        rule.setContent { Content(withToast, blocked) }
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun Content(withToast: Boolean, blocked: Boolean, ctl: DuetSheetController = controller) {
+        run {
             CompositionLocalProvider(LocalLifecycleOwner provides owner) {
                 GlassTheme(reduceMotion = true) {
                     Box(Modifier.fillMaxSize()) {
                         DuetSheetHostContent(
-                            controller = controller,
+                            controller = ctl,
                             source = fake,
                             queue = queue,
                             timeoutMillis = 5_000L,
                             setScaffoldLocked = { lockLog += it },
                             isKeyguardLocked = { keyguardLocked },
+                            blocked = blocked,
                         )
                         if (withToast) UndoHost(bottomClearance = androidx.compose.ui.unit.Dp(0f), queue = queue, now = { clock })
                     }
@@ -136,14 +144,61 @@ class DuetSheetHostTest {
     }
 
     @Test
-    fun goneShowsLineAndSendsNothingElse() {
+    fun goneWhenSessionVanishedShowsNoticeOnList() {
         fake.result = ReplyResult.Gone
+        // Like the real store: the notification going away drops the session.
+        fake.beforeResult = { fake.flow.value = DuetUiState.Live(emptyList()) }
         show()
         rule.runOnUiThread { controller.showSession("s1") }
         typeAndSend("Ship it")
         expireHold()
-        rule.onNodeWithText(text(HomeR.string.duet_reply_gone)).assertIsDisplayed()
         assertTrue(fake.replies.isEmpty())
+        rule.onNodeWithText(text(HomeR.string.duet_nothing_waiting)).assertIsDisplayed()
+        rule.onNodeWithText(text(HomeR.string.duet_reply_gone)).assertIsDisplayed()
+        // The unsent text is kept for when the session returns.
+        rule.runOnUiThread { fake.flow.value = DuetUiState.Live(listOf(testSession("s1"))) }
+        rule.onNodeWithText("Ship it").assertIsDisplayed()
+    }
+
+    @Test
+    fun goneWithSheetClosedOpensListWithNotice() {
+        fake.result = ReplyResult.Gone
+        fake.beforeResult = { fake.flow.value = DuetUiState.Live(emptyList()) }
+        show()
+        rule.runOnUiThread { controller.showSession("s1") }
+        typeAndSend("Ship it")
+        rule.runOnUiThread { controller.close() }
+        rule.waitForIdle()
+        expireHold()
+        assertEquals(DuetSheetRequest.List, controller.request.value)
+        rule.onNodeWithText(text(HomeR.string.duet_reply_gone)).assertIsDisplayed()
+    }
+
+    @Test
+    fun doesNotOpenInEditMode() {
+        show(blocked = true)
+        rule.runOnUiThread { controller.showList() }
+        rule.waitForIdle()
+        rule.onAllNodesWithTag(duetRowTag("s1")).assertCountEquals(0)
+        assertTrue(lockLog.isEmpty())
+        assertEquals(null, controller.request.value)
+    }
+
+    @Test
+    fun restoredLockIsReleasedWhenTheSheetIsGone() {
+        val tester = androidx.compose.ui.test.junit4.StateRestorationTester(rule)
+        val fresh = DuetSheetController()
+        var useFresh = false
+        tester.setContent { Content(withToast = false, blocked = false, ctl = if (useFresh) fresh else controller) }
+        rule.runOnUiThread { controller.showList() }
+        rule.waitForIdle()
+        assertEquals(listOf(true), lockLog)
+        // A new process has an empty controller.
+        useFresh = true
+        tester.emulateSavedInstanceStateRestore()
+        rule.waitForIdle()
+        // The disposal of the old composition unlocks once; the restored flag unlocks again.
+        assertEquals(listOf(true, false, false), lockLog)
     }
 
     @Test

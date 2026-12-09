@@ -460,9 +460,12 @@ internal class HomeComponent : ScaffoldComponent(), KoinComponent {
                 },
                 // The Duet sheet: above the chrome, below the Undo toast and Plan 4's overlay.
                 sheetHosts = {
-                    DuetSheetHost(setScaffoldLocked = { locked ->
-                        scope.launch { if (locked) currentState.lock(hideSearchBar = true) else currentState.unlock() }
-                    })
+                    DuetSheetHost(
+                        setScaffoldLocked = { locked ->
+                            scope.launch { if (locked) currentState.lock(hideSearchBar = true) else currentState.unlock() }
+                        },
+                        editMode = edit.active,
+                    )
                 },
                 // The Undo toast sits above the pager, the chrome and (Task 6) the sheet hosts;
                 // Plan 4's AI overlay goes above it.
