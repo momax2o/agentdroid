@@ -37,6 +37,19 @@ class EditOpsTest {
         assertEquals(2, widgetRows(heightDp = 400, cellHeightDp = 0f))
     }
 
+    @Test
+    fun widgetRowsCountTheStackChrome() {
+        // The card's padding and the dots sit inside the block: 100dp of widget needs 180dp.
+        assertEquals(2, widgetRows(heightDp = 100, cellHeightDp = 100f, chromeDp = StackChromeDp))
+        assertEquals(1, widgetRows(heightDp = 100, cellHeightDp = 100f))
+    }
+
+    @Test
+    fun widgetRowsInLandscapeUseTheTallCells() {
+        // Landscape rows are at least 88dp: a 160dp widget plus chrome is 240dp, 3 rows of 88.
+        assertEquals(3, widgetRows(heightDp = 160, cellHeightDp = 88f, chromeDp = StackChromeDp))
+    }
+
     // --- Today ---
 
     @Test

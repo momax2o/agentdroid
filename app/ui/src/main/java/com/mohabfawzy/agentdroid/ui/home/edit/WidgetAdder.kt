@@ -2,6 +2,7 @@ package com.mohabfawzy.agentdroid.ui.home.edit
 
 import com.mohabfawzy.agentdroid.data.HomeLayout
 import com.mohabfawzy.agentdroid.home.layout.GridSize
+import com.mohabfawzy.agentdroid.home.layout.StackChromeDp
 import com.mohabfawzy.agentdroid.home.layout.addGridStack
 import com.mohabfawzy.agentdroid.home.layout.addTodayStack
 import com.mohabfawzy.agentdroid.home.layout.widgetRows
@@ -41,11 +42,11 @@ class WidgetAdder(
 
     /**
      * Places the widget as a full-width block on Your apps page [page]. Its height is the
-     * widget's own (`AppWidgetConfig.height`, in dp) in whole cells of [cellHeightDp];
+     * widget's own (`AppWidgetConfig.height`, in dp) plus the stack's own chrome, in whole cells of [cellHeightDp];
      * built-in widgets, and an unknown cell height, take 2 rows ([widgetRows]).
      */
     suspend fun addToAppsPage(widget: Widget, page: Int, cellHeightDp: Float): WidgetAddResult {
-        val rows = widgetRows((widget as? AppWidget)?.config?.height, cellHeightDp)
+        val rows = widgetRows((widget as? AppWidget)?.config?.height, cellHeightDp, StackChromeDp)
         val stack = newId()
         var placed = false
         updateLayout { layout ->

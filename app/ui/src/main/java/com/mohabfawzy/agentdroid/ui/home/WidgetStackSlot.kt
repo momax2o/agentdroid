@@ -50,6 +50,7 @@ import com.mohabfawzy.agentdroid.home.layout.moveToday
 import com.mohabfawzy.agentdroid.home.ui.ConsumeHorizontalScroll
 import com.mohabfawzy.agentdroid.home.ui.StackDots
 import com.mohabfawzy.agentdroid.home.undo.undoRemovedLabel
+import de.mm20.launcher2.ui.launcher.sheets.ConfigureWidgetSheet
 import de.mm20.launcher2.ui.launcher.sheets.WidgetPickerSheet
 import de.mm20.launcher2.ui.launcher.widgets.WidgetItem
 import de.mm20.launcher2.widgets.AppWidget
@@ -115,6 +116,7 @@ fun WidgetStackSlot(stackId: String, editMode: Boolean, placement: StackPlacemen
 
     var menuOpen by rememberSaveable { mutableStateOf(false) }
     var pickerOpen by rememberSaveable { mutableStateOf(false) }
+    var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var currentId by remember { mutableStateOf<UUID?>(null) }
 
     val visible = remember(widgets, hidden) { widgets.filter { it.id.toString() !in hidden } }
@@ -178,10 +180,20 @@ fun WidgetStackSlot(stackId: String, editMode: Boolean, placement: StackPlacemen
                 onMoveRight = { swapWith(-leftDelta) },
                 onMoveUp = { homeVM.updateLayout { it.moveToday(stackId, -1) } },
                 onMoveDown = { homeVM.updateLayout { it.moveToday(stackId, 1) } },
+                onSettings = { settingsOpen = true },
                 onRemoveWidget = { removeWidget(currentWidget, removedLabel) },
                 onRemoveStack = { removeStack(stackRemovedLabel) },
             ),
             onDismiss = { menuOpen = false },
+        )
+    }
+    // The widget's own settings: height, colours, and (for a phone widget) its configure screen.
+    if (currentWidget != null) {
+        ConfigureWidgetSheet(
+            expanded = settingsOpen,
+            widget = currentWidget,
+            onWidgetUpdated = vm::update,
+            onDismiss = { settingsOpen = false },
         )
     }
     WidgetPickerSheet(

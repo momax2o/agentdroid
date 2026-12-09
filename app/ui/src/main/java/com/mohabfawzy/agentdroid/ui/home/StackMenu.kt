@@ -48,6 +48,8 @@ class StackMenuActions(
     val onMoveRight: () -> Unit,
     val onMoveUp: () -> Unit,
     val onMoveDown: () -> Unit,
+    /** Opens the current widget's own settings (size, colours, its configure screen). */
+    val onSettings: () -> Unit,
     val onRemoveWidget: () -> Unit,
     val onRemoveStack: () -> Unit,
 )
@@ -58,6 +60,7 @@ class StackMenuActions(
  * stack. Opened from the edit-mode options button, from a long-press on the
  * dots, or from the "Stack options" accessibility action.
  *
+ * The widget's own settings sit just above the removals.
  * A bottom sheet in its own window. Rows are 48dp or taller with 16sp text, and
  * the two removals sit 16dp away from everything else and from each other. Both
  * removals only offer an Undo: the caller defers the actual deletion (R20).
@@ -118,6 +121,11 @@ fun StackMenu(
                             onClick = { onDismiss(); actions.onMoveDown() },
                         )
                     }
+                    MenuRow(
+                        tag = "settings",
+                        label = stringResource(HomeR.string.home_stack_settings),
+                        onClick = { onDismiss(); actions.onSettings() },
+                    )
                     // Removals: 16dp apart from everything else (the column adds 8dp of its own).
                     Spacer(Modifier.height(8.dp))
                     MenuRow(
