@@ -38,6 +38,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.flowWithLifecycle
 import com.mohabfawzy.agentdroid.safemode.SafeModeActivity
 import com.mohabfawzy.agentdroid.ui.home.HomeComponent
+import com.mohabfawzy.agentdroid.ui.ai.LocalAskClaude
+import com.mohabfawzy.agentdroid.ui.ai.rememberAskClaude
 import com.mohabfawzy.agentdroid.ui.home.LocalHomeMenuActions
 import de.mm20.launcher2.ktx.isAtLeastApiLevel
 import de.mm20.launcher2.preferences.SearchBarColors
@@ -326,7 +328,12 @@ abstract class SharedLauncherActivity(
                                 }
                             }
 
-                            CompositionLocalProvider(LocalHomeMenuActions provides homeMenuActions) {
+                            // Agentdroid: the Ask Claude row and Enter, in the launcher and the assistant. Null = Claude off.
+                            val askClaude = rememberAskClaude()
+                            CompositionLocalProvider(
+                                LocalHomeMenuActions provides homeMenuActions,
+                                LocalAskClaude provides askClaude,
+                            ) {
                                 LauncherScaffold(
                                     config = config,
                                     modifier = Modifier

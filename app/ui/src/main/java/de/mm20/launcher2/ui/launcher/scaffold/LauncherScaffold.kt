@@ -1,5 +1,8 @@
 package de.mm20.launcher2.ui.launcher.scaffold
 
+import com.mohabfawzy.agentdroid.ui.ai.EnterAction
+import com.mohabfawzy.agentdroid.ui.ai.LocalAskClaude
+import com.mohabfawzy.agentdroid.ui.ai.enterAction
 import android.app.WallpaperManager
 import android.view.animation.PathInterpolator
 import androidx.activity.compose.LocalActivity
@@ -1043,6 +1046,7 @@ internal fun LauncherScaffold(
     val filterBar by searchVM.filterBar.collectAsState(false)
     val filterBarItems by searchVM.filterBarItems.collectAsState(emptyList())
     val launchOnEnter by searchVM.launchOnEnter.collectAsState(false)
+    val askClaude = LocalAskClaude.current
 
     BoxWithConstraints(
         modifier = modifier,
@@ -1440,8 +1444,16 @@ internal fun LauncherScaffold(
                         }
                         state.isSearchBarFocused = it
                     },
-                    onKeyboardActionGo = if (launchOnEnter) {
-                        { searchVM.launchBestMatchOrAction(activity) }
+                    onKeyboardActionGo = if (askClaude != null || launchOnEnter) {
+                        {
+                            // Agentdroid (F16): Enter launches the best match; it asks Claude only when nothing matched.
+                            val query = searchVM.searchQuery.value
+                            when (enterAction(askClaude != null, query, launchOnEnter, searchVM.bestMatch.value != null)) {
+                                EnterAction.Ask -> askClaude?.ask(query)
+                                EnterAction.LaunchBest -> searchVM.launchBestMatchOrAction(activity)
+                                EnterAction.Nothing -> Unit
+                            }
+                        }
                     } else null,
                     highlightedAction = highlightedResult as? SearchAction,
                     darkColors = config.darkSearchBar,

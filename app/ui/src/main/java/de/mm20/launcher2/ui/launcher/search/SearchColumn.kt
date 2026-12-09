@@ -1,5 +1,7 @@
 package de.mm20.launcher2.ui.launcher.search
 
+import com.mohabfawzy.agentdroid.ui.ai.LocalAskClaude
+import com.mohabfawzy.agentdroid.ui.ai.askClaudeItem
 import androidx.activity.compose.BackHandler
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.animation.AnimatedContent
@@ -112,6 +114,7 @@ fun SearchColumn(
     val bestMatch by viewModel.bestMatch
 
     val query by viewModel.searchQuery
+    val askClaude = LocalAskClaude.current
     val isSearchEmpty by viewModel.isSearchEmpty
 
     val missingCalendarPermission by viewModel.missingCalendarPermission.collectAsState(false)
@@ -245,6 +248,8 @@ fun SearchColumn(
                         )
                     }
                 } else {
+                // Agentdroid: the Ask Claude row, nearest the search bar (the first item in both directions).
+                askClaudeItem(query, askClaude)
                 if (!hideFavs && favoritesEnabled) {
                     SearchFavorites(
                         favorites = favorites,
