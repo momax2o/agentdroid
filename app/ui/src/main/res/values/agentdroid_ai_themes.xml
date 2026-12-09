@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The Claude sheet floats over Home: the window is see-through. -->
+    <style name="AgentdroidChatTheme" parent="LauncherTheme">
+        <item name="android:windowIsTranslucent">true</item>
+    </style>
+</resources>

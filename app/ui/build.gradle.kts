@@ -153,6 +153,7 @@ dependencies {
     implementation(project(":agentdroid:data"))
     implementation(project(":agentdroid:ai"))
 
+    testImplementation(project(":agentdroid:core"))
     testImplementation(libs.bundles.compose.tests)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

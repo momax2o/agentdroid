@@ -7,7 +7,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.size
@@ -184,6 +183,8 @@ private fun DockOrb(
         Toast.makeText(context, lockedNow, Toast.LENGTH_SHORT).show()
     }
     val drag = LocalHomeDrag.current
+    // Whether the controller was told a hold started: in edit mode a hold does nothing.
+    val holding = remember { object { var value = false } }
     BoxWithConstraints(
         modifier = Modifier
             .then(if (drag != null) Modifier.onPlaced { drag.orb = it } else Modifier)
@@ -203,25 +204,21 @@ private fun DockOrb(
                     true
                 }
             }
-            .pointerInput(Unit) {
-                var holding = false
-                detectTapGestures(
-                    onTap = { if (editing) showLocked() else current.onOrbTap() },
-                    onLongPress = {
-                        if (!editing) {
-                            holding = true
-                            current.onOrbHoldStart()
-                        }
-                    },
-                    onPress = {
-                        val released = tryAwaitRelease()
-                        if (holding) {
-                            holding = false
-                            current.onOrbHoldEnd(!released)
-                        }
-                    },
-                )
-            },
+            .orbGestures(
+                onTap = { if (editing) showLocked() else current.onOrbTap() },
+                onHoldStart = {
+                    if (!editing) {
+                        holding.value = true
+                        current.onOrbHoldStart()
+                    }
+                },
+                onHoldEnd = { cancelled ->
+                    if (holding.value) {
+                        holding.value = false
+                        current.onOrbHoldEnd(cancelled)
+                    }
+                },
+            ),
         contentAlignment = Alignment.Center,
     ) {
         val diameter = min(MaxOrb, maxWidth - 8.dp).coerceAtLeast(40.dp)

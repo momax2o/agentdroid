@@ -1,6 +1,8 @@
 package com.mohabfawzy.agentdroid.home.seams
 
 import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import com.mohabfawzy.agentdroid.data.PageKind
 import com.mohabfawzy.agentdroid.glass.orb.OrbMode
 import com.mohabfawzy.agentdroid.home.R
@@ -23,6 +25,10 @@ interface OrbController {
     fun onTap(actions: HomeActions)
     fun onHoldStart(actions: HomeActions)
     fun onHoldEnd(cancelled: Boolean)
+
+    /** Drawn over all of Home, above everything else. The default draws nothing. */
+    @Composable
+    fun Overlay(modifier: Modifier) = Unit
 }
 
 /**

@@ -459,6 +459,8 @@ internal class HomeComponent : ScaffoldComponent(), KoinComponent {
                 undoHost = { clearance ->
                     UndoHost(undoClearance(edit.active, editBarHeight, clearance))
                 },
+                // Must stay the topmost child of the root: Plan 5a adds its own overlay below this one.
+                aiOverlay = { orb.Overlay(Modifier.fillMaxSize()) },
             )
 
             if (edit.active) {
