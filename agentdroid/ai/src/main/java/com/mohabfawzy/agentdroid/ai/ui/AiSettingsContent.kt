@@ -124,7 +124,8 @@ fun AiSettingsContent(state: AiSettingsState, callbacks: AiSettingsCallbacks, mo
             GlassButton(
                 stringResource(R.string.ai_settings_clear),
                 onClick = { confirmClear = true },
-                style = GlassButtonStyle.Danger,
+                // Outlined, never red: red is only for "needs you".
+                style = GlassButtonStyle.Secondary,
                 modifier = Modifier.fillMaxWidth().testTag(ClearHistoryTag),
             )
         }
@@ -186,7 +187,8 @@ private fun KeyCard(state: AiSettingsState, callbacks: AiSettingsCallbacks, onRe
             GlassButton(
                 stringResource(R.string.ai_settings_key_remove),
                 onClick = onRemove,
-                style = GlassButtonStyle.Danger,
+                // Outlined, never red: red is only for "needs you". The confirm dialog guards it.
+                style = GlassButtonStyle.Secondary,
                 modifier = Modifier.fillMaxWidth().testTag(RemoveKeyTag),
             )
         }
@@ -344,7 +346,8 @@ private fun ConfirmDialog(message: String, confirmLabel: String, danger: Boolean
                 GlassButton(
                     confirmLabel,
                     onClick = onConfirm,
-                    style = if (danger) GlassButtonStyle.Danger else GlassButtonStyle.Primary,
+                    // A destructive confirm stays emphasised (white), not red.
+                    style = GlassButtonStyle.Primary,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 GlassButton(

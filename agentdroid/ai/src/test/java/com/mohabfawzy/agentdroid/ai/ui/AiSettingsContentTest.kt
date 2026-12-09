@@ -10,6 +10,8 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -94,6 +96,20 @@ class AiSettingsContentTest {
         rule.onNodeWithTag(PasteKeyTag).assertExists()
         // Remove stays reachable: it heals a failed save or a broken Keystore alias.
         rule.onNodeWithTag(RemoveKeyTag).assertExists()
+    }
+
+    @Test
+    fun removeKeyAndClearHistoryAreNeverRedFilled() {
+        show(state())
+        for (tag in listOf(RemoveKeyTag, ClearHistoryTag)) {
+            val px = rule.onNodeWithTag(tag).performScrollTo().captureToImage().toPixelMap()
+            var red = 0
+            for (x in 0 until px.width) for (y in 0 until px.height) {
+                val c = px[x, y]
+                if (c.red > 0.9f && c.green < 0.35f && c.blue < 0.3f) red++
+            }
+            assertEquals("$tag has red pixels", 0, red)
+        }
     }
 
     @Test
