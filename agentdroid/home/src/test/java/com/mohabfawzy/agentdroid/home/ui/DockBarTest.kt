@@ -1,6 +1,7 @@
 package com.mohabfawzy.agentdroid.home.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -10,6 +11,7 @@ import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import com.mohabfawzy.agentdroid.glass.theme.GlassTheme
 import com.mohabfawzy.agentdroid.home.layout.DockCell
@@ -77,5 +79,52 @@ class DockBarTest {
         cells.filterIsInstance<DockCell.Slot>().forEach {
             rule.onNodeWithTag("slot_${it.position}").getBoundsInRoot()
         }
+    }
+
+    /** With a break-out orb the orb cell is a square the orb's size, the slots keep 48dp, and the dock grows by the rise. */
+    @Test
+    fun breakoutOrbCellIsSquareAndSlotsKeepTheirTargets() {
+        val cells = DockLayout.arrange(dockSize = 4, aiEnabled = true)
+        rule.setContent {
+            GlassTheme(reduceMotion = true) {
+                Box(Modifier.width(360.dp)) {
+                    DockBar(
+                        cells = cells,
+                        slot = { position -> Box(Modifier.size(40.dp).testTag("slot_$position")) },
+                        orb = { Box(Modifier.fillMaxSize().testTag("orb")) },
+                        breakout = OrbBreakout(maxDiameter = 96.dp, maxRise = 32.dp),
+                    )
+                }
+            }
+        }
+        val orb = rule.onNodeWithTag("${DockBarCellTag}_2").getBoundsInRoot()
+        assertEquals(96f, orb.width.value, 0.6f)
+        assertEquals(96f, orb.height.value, 0.6f)
+        val glass = rule.onNodeWithTag(DockBarGlassTag).getBoundsInRoot()
+        assertEquals(32f, glass.top.value - orb.top.value, 0.6f)
+        for (index in listOf(0, 1, 3, 4)) {
+            val width = rule.onNodeWithTag("${DockBarCellTag}_$index").getBoundsInRoot().width
+            assertTrue("cell $index is $width wide", width >= 48.dp)
+        }
+        // The orb cell sits in the middle of the bar: 10dp margin and 6dp padding either side.
+        assertEquals(360f / 2f, orb.left.value + orb.width.value / 2f, 1f)
+    }
+
+    @Test
+    fun geometryShrinksTheOrbBeforeTheSlots() {
+        val density = androidx.compose.ui.unit.Density(1f)
+        val b = OrbBreakout(maxDiameter = 96.dp, maxRise = 32.dp)
+        val roomy = orbGeometry(340f, density, slotCount = 4, cellsBefore = 2, breakout = b)
+        assertEquals(96f, roomy.diameter, 0.01f)
+        assertEquals(32f, roomy.rise, 0.01f)
+        assertEquals(16f, roomy.centerY, 0.01f)
+        assertEquals(54f, roomy.notchRadius, 0.01f)
+        val tight = orbGeometry(340f, density, slotCount = 5, cellsBefore = 3, breakout = b)
+        assertTrue("orb ${tight.diameter}", tight.diameter < 96f)
+        assertTrue("slot ${tight.slotWidth}", tight.slotWidth >= 52f)
+        // Landscape: a 64dp orb rises at most 12dp.
+        val land = orbGeometry(900f, density, 4, 2, OrbBreakout(maxDiameter = 64.dp, maxRise = 12.dp))
+        assertEquals(64f, land.diameter, 0.01f)
+        assertEquals(12f, land.rise, 0.01f)
     }
 }

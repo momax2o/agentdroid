@@ -4,11 +4,18 @@ import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
@@ -23,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onPlaced
@@ -42,6 +50,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
+import androidx.compose.ui.unit.sp
 import com.mohabfawzy.agentdroid.glass.icons.GlassIcons
 import com.mohabfawzy.agentdroid.glass.orb.DotOrb
 import com.mohabfawzy.agentdroid.glass.orb.OrbMode
@@ -52,6 +61,7 @@ import com.mohabfawzy.agentdroid.home.layout.DockCell
 import com.mohabfawzy.agentdroid.home.layout.DragSource
 import com.mohabfawzy.agentdroid.home.layout.ResolvedItem
 import com.mohabfawzy.agentdroid.home.ui.DockBar
+import com.mohabfawzy.agentdroid.home.ui.OrbBreakout
 import com.mohabfawzy.agentdroid.home.ui.FolderIcon
 import com.mohabfawzy.agentdroid.ui.home.edit.LocalHomeDrag
 import com.mohabfawzy.agentdroid.ui.home.edit.rememberDragHandle
@@ -65,7 +75,15 @@ import com.mohabfawzy.agentdroid.home.R as HomeR
 internal const val HomeDockTag = "home_dock"
 
 private val MaxDockIcon = 56.dp
-private val MaxOrb = 72.dp
+
+/**
+ * The orb breaks out of the dock: in portrait up to 96dp with a third above the glass; in
+ * landscape, where the dock stays compact, up to 64dp and at most 12dp above it.
+ */
+internal val PortraitOrbBreakout = OrbBreakout(maxDiameter = 96.dp, maxRise = 32.dp)
+internal val LandscapeOrbBreakout = OrbBreakout(maxDiameter = 64.dp, maxRise = 12.dp)
+
+private val BadgeColor = Color(0xFFFF3B30)
 
 /** What the dock can ask for: R6's four tap alternatives and the orb's tap and hold. */
 @Immutable
@@ -109,6 +127,7 @@ internal fun HomeDock(
     modifier: Modifier = Modifier,
     onPointerDownChange: (Boolean) -> Unit = {},
     editMode: Boolean = false,
+    waitingCount: Int = 0,
     slot: @Composable (position: Int) -> Unit,
 ) {
     val dockLabel = stringResource(HomeR.string.home_dock)
@@ -132,41 +151,48 @@ internal fun HomeDock(
     // at the icon and its padding; portrait keeps the full cell.
     val compact = isLandscape()
 
+    // On the glass bar and on the orb, not on the whole dock: the transparent strip beside the
+    // raised orb must let a swipe through to the pager.
+    val pointerTracker = remember {
+        Modifier.pointerInput(Unit) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                pointerDown(true)
+                try {
+                    do {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                    } while (event.changes.any { it.pressed })
+                } finally {
+                    pointerDown(false)
+                }
+            }
+        }
+    }
+
     DockBar(
         cells = cells,
         slot = { position -> CompactCell(compact) { slot(position) } },
         orb = {
-            CompactCell(compact) {
-                DockOrb(
-                    mode = orbMode,
-                    description = orbDescription,
-                    needsYou = needsYou,
-                    breathKey = breathKey,
-                    actions = actions,
-                    customActions = customActions,
-                    editMode = editMode,
-                )
-            }
+            DockOrb(
+                mode = orbMode,
+                description = orbDescription,
+                needsYou = needsYou,
+                waitingCount = waitingCount,
+                breathKey = breathKey,
+                actions = actions,
+                customActions = customActions,
+                editMode = editMode,
+                modifier = pointerTracker,
+            )
         },
         modifier = modifier
             .testTag(HomeDockTag)
             .semantics {
                 contentDescription = dockLabel
                 this.customActions = customActions
-            }
-            .pointerInput(Unit) {
-                awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    pointerDown(true)
-                    try {
-                        do {
-                            val event = awaitPointerEvent(PointerEventPass.Initial)
-                        } while (event.changes.any { it.pressed })
-                    } finally {
-                        pointerDown(false)
-                    }
-                }
             },
+        breakout = if (compact) LandscapeOrbBreakout else PortraitOrbBreakout,
+        barModifier = pointerTracker,
     )
 }
 
@@ -181,8 +207,9 @@ private fun CompactCell(compact: Boolean, content: @Composable () -> Unit) {
 }
 
 /**
- * The orb in its dock cell: one Button for TalkBack (tap, and long press for
- * hold), the dot pattern as big as the cell allows, up to 72dp. With a `LocalHomeDrag` it is
+ * The orb in its dock cell, which [DockBar] sizes to the orb (up to 96dp in portrait, 64dp in
+ * landscape) and raises above the glass: one Button for TalkBack (tap, and long press for
+ * hold), the whole raised disc taking touches. With a `LocalHomeDrag` it is
  * the Orb drop target, where a dragged item only snaps back (R31: it is not replaceable).
  */
 @Composable
@@ -194,6 +221,8 @@ private fun DockOrb(
     actions: HomeDockActions,
     customActions: List<CustomAccessibilityAction>,
     editMode: Boolean,
+    modifier: Modifier = Modifier,
+    waitingCount: Int = 0,
 ) {
     val current by rememberUpdatedState(actions)
     val editing by rememberUpdatedState(editMode)
@@ -207,7 +236,8 @@ private fun DockOrb(
     // Whether the controller was told a hold started: in edit mode a hold does nothing.
     val holding = remember { object { var value = false } }
     BoxWithConstraints(
-        modifier = Modifier
+        modifier = modifier
+            .fillMaxSize()
             .then(if (drag != null) Modifier.onPlaced { drag.orb = it } else Modifier)
             .semantics(mergeDescendants = true) {
                 role = Role.Button
@@ -243,15 +273,19 @@ private fun DockOrb(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        val diameter = min(MaxOrb, maxWidth - 8.dp).coerceAtLeast(40.dp)
+        val diameter = min(maxWidth, maxHeight)
         DotOrb(
             contentDescription = description,
-            size = OrbSize.Dock,
+            size = OrbSize.Breakout,
             diameter = diameter,
             mode = mode,
             needsYou = needsYou,
             breathKey = breathKey,
         )
+        if (waitingCount > 0 && !editMode) {
+            // Decorative: the count is not read out; the orb's own description is.
+            NeedsYouBadge(waitingCount, Modifier.align(Alignment.TopEnd))
+        }
         if (editMode) {
             // Decorative: the state is in the orb's description and the tap's toast.
             Image(
@@ -262,6 +296,25 @@ private fun DockOrb(
             )
         }
     }
+}
+
+/** How many things need you, small at the orb's top right: white on the one red, "9+" past nine. */
+@Composable
+private fun NeedsYouBadge(count: Int, modifier: Modifier = Modifier) {
+    BasicText(
+        text = if (count > 9) "9+" else count.toString(),
+        style = GlassTheme.typography.meta.copy(
+            color = Color.White,
+            fontSize = 11.sp,
+            lineHeight = 14.sp,
+            textAlign = TextAlign.Center,
+        ),
+        modifier = modifier
+            .clearAndSetSemantics { }
+            .background(BadgeColor, CircleShape)
+            .widthIn(min = 18.dp)
+            .padding(horizontal = 4.dp, vertical = 1.dp),
+    )
 }
 
 /**

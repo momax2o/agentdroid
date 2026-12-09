@@ -458,6 +458,7 @@ internal class HomeComponent : ScaffoldComponent(), KoinComponent {
                         orbMode = orbMode,
                         orbDescription = orbDescription,
                         needsYou = ui.waitingCount > 0,
+                        waitingCount = ui.waitingCount,
                         breathKey = breathKey,
                         actions = dockActions,
                         onPointerDownChange = { dockPointerDown = it },
