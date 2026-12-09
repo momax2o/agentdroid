@@ -85,7 +85,15 @@ class ChatEngineTest {
     private class FakeStore : DataStore<ChatData> {
         private val state = MutableStateFlow(ChatData())
         override val data: Flow<ChatData> = state
+
+        /** Writes from now on; the one at this 1-based position throws (0 = never). */
+        var failWrite = 0
+        private var writes = 0
+        fun failNthWriteFromNow(n: Int) { writes = 0; failWrite = n }
+
         override suspend fun updateData(transform: suspend (t: ChatData) -> ChatData): ChatData {
+            writes++
+            if (failWrite != 0 && writes == failWrite) throw java.io.IOException("disk full")
             val next = transform(state.value)
             state.value = next
             return next
@@ -149,6 +157,7 @@ class ChatEngineTest {
 
     private lateinit var cipher: SwitchCipher
     private lateinit var keys: ApiKeyStore
+    private lateinit var fakeStore: FakeStore
     private lateinit var chatStore: ChatStore
     private lateinit var provider: ScriptedProvider
     private lateinit var executor: FakeExecutor
@@ -164,7 +173,8 @@ class ChatEngineTest {
         cipher = SwitchCipher()
         keys = ApiKeyStore(context.getSharedPreferences("engine_secrets_${System.nanoTime()}", Context.MODE_PRIVATE), cipher)
         keys.save(validKey)
-        chatStore = ChatStore(FakeStore())
+        fakeStore = FakeStore()
+        chatStore = ChatStore(fakeStore)
         provider = ScriptedProvider()
         executor = FakeExecutor()
         apps["WhatsApp"] = AppMatch.One("WhatsApp", "com.whatsapp")
@@ -791,6 +801,48 @@ class ChatEngineTest {
 
         engine.confirmPlan("no-such-turn")
         assertEquals(2, executor.calls.size)
+    }
+
+    @Test
+    fun secondWriteFailingLeavesThePlanRanAndNotRerunnable() {
+        val turn = proposePlan()
+        fakeStore.failNthWriteFromNow(2)
+        engine.confirmPlan(turn.id)
+        assertEquals(listOf("runSilent:t2", "open:t1"), executor.calls)
+        val stored = lastTurn()
+        assertEquals(PlanPhase.Ran, stored.planPhase)
+        assertEquals(StepOutcome.Failed, stored.plan[0].outcome)
+
+        engine.confirmPlan(turn.id)
+        assertEquals(2, executor.calls.size)
+    }
+
+    @Test
+    fun firstWriteFailingNeverCallsTheExecutor() {
+        val turn = proposePlan()
+        fakeStore.failNthWriteFromNow(1)
+        engine.confirmPlan(turn.id)
+        assertTrue(executor.calls.isEmpty())
+    }
+
+    @Test
+    fun openStepIsMarkedBeforeOpeningAndASecondTapDoesNothing() {
+        val turn = proposePlan()
+        engine.confirmPlan(turn.id)
+        fakeStore.failNthWriteFromNow(2)
+        engine.openStep(turn.id, "t3")
+        assertEquals(StepOutcome.Failed, lastTurn().plan[2].outcome)
+        engine.openStep(turn.id, "t3")
+        assertEquals(listOf("runSilent:t2", "open:t1", "open:t3"), executor.calls)
+    }
+
+    @Test
+    fun openStepNeverOpensWhenTheFirstWriteFails() {
+        val turn = proposePlan()
+        engine.confirmPlan(turn.id)
+        fakeStore.failNthWriteFromNow(1)
+        engine.openStep(turn.id, "t3")
+        assertEquals(listOf("runSilent:t2", "open:t1"), executor.calls)
     }
 
     @Test

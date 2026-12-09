@@ -95,6 +95,18 @@ class ChatContentTest {
     }
 
     @Test
+    fun stoppedTurnOffersRetry() {
+        var got: Pair<String?, AiAction>? = null
+        show(
+            ChatState(loaded = true, conversations = listOf(conv("c1", turn("t1", "hi", status = TurnStatus.Stopped, answer = "")))),
+            callbacks = noop.copy(onErrorAction = { id, a -> got = id to a }),
+        )
+        rule.onNodeWithText("Stopped").assertIsDisplayed()
+        rule.onNodeWithText("Retry").performClick()
+        assertEquals("t1" to AiAction.Retry, got)
+    }
+
+    @Test
     fun earlierSeparatorOnOldConversations() {
         show(ChatState(loaded = true, conversations = listOf(conv("old", turn("t1", "first")), conv("new", turn("t2", "second")))))
         rule.onNodeWithText("Earlier", substring = true).assertIsDisplayed()

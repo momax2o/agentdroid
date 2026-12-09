@@ -28,6 +28,8 @@ import com.mohabfawzy.agentdroid.ai.model.ChatState
 import com.mohabfawzy.agentdroid.ai.model.ChatTurn
 import com.mohabfawzy.agentdroid.ai.model.PlanPhase
 import com.mohabfawzy.agentdroid.ai.model.TurnStatus
+import com.mohabfawzy.agentdroid.glass.controls.GlassButton
+import com.mohabfawzy.agentdroid.glass.controls.GlassButtonStyle
 import com.mohabfawzy.agentdroid.glass.controls.GlassChip
 import com.mohabfawzy.agentdroid.glass.controls.GlassIconButton
 import com.mohabfawzy.agentdroid.glass.controls.GlassTextField
@@ -173,7 +175,15 @@ private fun TurnItem(turn: ChatTurn, canCall: Boolean, callbacks: ChatCallbacks)
         }
         when {
             error != null -> AiErrorLine(error, { callbacks.onErrorAction(turn.id, it) })
-            turn.status == TurnStatus.Stopped || turn.status == TurnStatus.Failed ->
+            turn.status == TurnStatus.Stopped -> {
+                BasicText(stringResource(R.string.ai_chat_stopped), style = typography.meta)
+                GlassButton(
+                    stringResource(R.string.ai_action_retry),
+                    onClick = { callbacks.onErrorAction(turn.id, AiAction.Retry) },
+                    style = GlassButtonStyle.Secondary,
+                )
+            }
+            turn.status == TurnStatus.Failed ->
                 BasicText(stringResource(R.string.ai_chat_stopped), style = typography.meta)
         }
     }
@@ -213,7 +223,7 @@ private fun InputBar(
             GlassIconButton(GlassIcons.Mic, stringResource(R.string.ai_chat_mic), callbacks.onMic)
         }
         if (busy) {
-            GlassIconButton(GlassIcons.Stop, stringResource(R.string.ai_chat_stop), callbacks.onStop, danger = true)
+            GlassIconButton(GlassIcons.Stop, stringResource(R.string.ai_chat_stop), callbacks.onStop)
         } else {
             GlassIconButton(GlassIcons.Send, stringResource(R.string.ai_chat_send), callbacks.onSend, enabled = canSend, mirrorInRtl = true)
         }

@@ -12,6 +12,7 @@ import com.mohabfawzy.agentdroid.ai.model.ChatTurn
 import com.mohabfawzy.agentdroid.ai.model.Conversation
 import com.mohabfawzy.agentdroid.ai.model.PlanExecutor
 import com.mohabfawzy.agentdroid.ai.model.PlanPhase
+import com.mohabfawzy.agentdroid.ai.model.PlanRow
 import com.mohabfawzy.agentdroid.ai.model.PlanStep
 import com.mohabfawzy.agentdroid.ai.model.StepOutcome
 import com.mohabfawzy.agentdroid.ai.model.TurnStatus
@@ -398,6 +399,13 @@ class ChatEngine(
         val conversation = store.data.first().conversations.lastOrNull() ?: return
         val turn = conversation.turns.lastOrNull()?.takeIf { it.id == turnId && it.planPhase == PlanPhase.Proposed } ?: return
 
+        // Mark the plan Ran BEFORE anything fires. Rows about to run read Failed until the real outcome
+        // lands, so a crash or a failed second write can never leave a card that looks unrun.
+        val provisional = turn.plan.map {
+            it.copy(outcome = if (!it.checked || it.step is PlanStep.Unresolved) StepOutcome.Skipped else StepOutcome.Failed)
+        }
+        if (!persistRan(conversation.id, turnId, provisional)) return
+
         // Unticked and unresolved steps never run.
         val outcomes = arrayOfNulls<StepOutcome>(turn.plan.size)
         turn.plan.forEachIndexed { i, row ->
@@ -420,15 +428,26 @@ class ChatEngine(
             }
         }
         val rows = turn.plan.mapIndexed { i, row -> row.copy(outcome = outcomes[i]) }
-        store.update { data ->
-            data.updateConversation(conversation.id) { c ->
-                c.copy(
-                    turns = c.turns.map { if (it.id == turnId) it.copy(plan = rows, planPhase = PlanPhase.Ran) else it },
-                    pendingToolResults = rows.map { toolResult(it, PlanPhase.Ran) },
-                )
-            }
-        }
+        persistRan(conversation.id, turnId, rows)
     }
+
+    /** Writes [rows] with the plan marked Ran; false when the write failed, so the caller can stop. */
+    private suspend fun persistRan(conversationId: String, turnId: String, rows: List<PlanRow>): Boolean =
+        try {
+            store.update { data ->
+                data.updateConversation(conversationId) { c ->
+                    c.copy(
+                        turns = c.turns.map { if (it.id == turnId) it.copy(plan = rows, planPhase = PlanPhase.Ran) else it },
+                        pendingToolResults = rows.map { toolResult(it, PlanPhase.Ran) },
+                    )
+                }
+            }
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            false
+        }
 
     private suspend fun dropPlan(turnId: String) {
         store.update { data ->
@@ -469,19 +488,32 @@ class ChatEngine(
         val conversation = store.data.first().conversations.firstOrNull { c -> c.turns.any { it.id == turnId } } ?: return
         val turn = conversation.turns.first { it.id == turnId }
         val row = turn.plan.firstOrNull { it.step.toolUseId == toolUseId && it.outcome == StepOutcome.NotOpenedYet } ?: return
-        val updated = row.copy(outcome = attempt { executor.open(row.step) })
-        store.update { data ->
-            data.updateConversation(conversation.id) { c ->
-                c.copy(
-                    turns = c.turns.map { t ->
-                        if (t.id != turnId) t else t.copy(plan = t.plan.map { if (it.step.toolUseId == toolUseId) updated else it })
-                    },
-                    // Only a result that has not been sent yet can still change.
-                    pendingToolResults = c.pendingToolResults.map {
-                        if (it.string("tool_use_id") == toolUseId) toolResult(updated, PlanPhase.Ran) else it
-                    },
-                )
+        // Mark the step before opening it, so a second tap can never open it twice.
+        if (!persistStep(conversation.id, turnId, row.copy(outcome = StepOutcome.Failed))) return
+        persistStep(conversation.id, turnId, row.copy(outcome = attempt { executor.open(row.step) }))
+    }
+
+    private suspend fun persistStep(conversationId: String, turnId: String, updated: PlanRow): Boolean {
+        val toolUseId = updated.step.toolUseId
+        return try {
+            store.update { data ->
+                data.updateConversation(conversationId) { c ->
+                    c.copy(
+                        turns = c.turns.map { t ->
+                            if (t.id != turnId) t else t.copy(plan = t.plan.map { if (it.step.toolUseId == toolUseId) updated else it })
+                        },
+                        // Only a result that has not been sent yet can still change.
+                        pendingToolResults = c.pendingToolResults.map {
+                            if (it.string("tool_use_id") == toolUseId) toolResult(updated, PlanPhase.Ran) else it
+                        },
+                    )
+                }
             }
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            false
         }
     }
 

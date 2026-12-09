@@ -1,6 +1,7 @@
 package com.mohabfawzy.agentdroid.ai.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -30,7 +32,12 @@ sealed interface ListeningState {
 fun ListeningOverlay(state: ListeningState, modifier: Modifier = Modifier) {
     val typography = GlassTheme.typography
     val colors = GlassTheme.colors
-    Box(modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f))) {
+    Box(
+        modifier.fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.6f))
+            // The scrim swallows taps so nothing underneath can be pressed while listening.
+            .pointerInput(Unit) { detectTapGestures { } },
+    ) {
         Column(
             Modifier.align(Alignment.Center).padding(horizontal = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
