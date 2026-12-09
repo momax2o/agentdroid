@@ -89,19 +89,7 @@ fun AboutSettingsScreen() {
             }
         }
         item {
-            PreferenceCategory(title = stringResource(id = R.string.preference_category_donate)) {
-                Preference(
-                    icon = R.drawable.favorite_24px,
-                    title = "GitHub Sponsors",
-                    summary = "github.com/sponsors/MM2-0",
-                    onClick = {
-
-                        context.startActivity(Intent(Intent.ACTION_VIEW).apply {
-                            data = "https://github.com/sponsors/MM2-0".toUri()
-                        })
-                    }
-                )
-            }
+            SupportCategory()
         }
         item {
             PreferenceCategory(title = stringResource(id = R.string.preference_category_links)) {
@@ -171,7 +159,15 @@ internal fun MadeByCategory() {
                 )
             }
         )
+    }
+}
+
+@Composable
+internal fun SupportCategory() {
+    val context = LocalContext.current
+    PreferenceCategory(title = stringResource(id = R.string.preference_category_donate)) {
         Preference(
+            icon = R.drawable.favorite_24px,
             title = stringResource(R.string.about_coffee_title),
             summary = stringResource(R.string.about_coffee_summary),
             onClick = {

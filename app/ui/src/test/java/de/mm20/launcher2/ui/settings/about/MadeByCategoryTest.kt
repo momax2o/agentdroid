@@ -2,7 +2,9 @@ package de.mm20.launcher2.ui.settings.about
 
 import android.app.Application
 import android.content.Intent
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -27,14 +29,21 @@ class MadeByCategoryTest {
     private val app get() = shadowOf(ApplicationProvider.getApplicationContext<Application>())
 
     @Test
-    fun showsThreeRows() {
+    fun showsNameAndEmail() {
         rule.setContent { MadeByCategory() }
         rule.onNodeWithText("Made by Mohab Fawzy").assertIsDisplayed()
         rule.onNodeWithText("Agentdroid").assertIsDisplayed()
         rule.onNodeWithText("Email").assertIsDisplayed()
         rule.onNodeWithText("hello@fawzyismail.com").assertIsDisplayed()
-        rule.onNodeWithText("Buy me a coffee").assertIsDisplayed()
+        rule.onAllNodesWithText("ko-fi.com/mohabfismail").assertCountEquals(0)
+    }
+
+    @Test
+    fun supportShowsSponsorMeNotUpstream() {
+        rule.setContent { SupportCategory() }
+        rule.onNodeWithText("Sponsor me").assertIsDisplayed()
         rule.onNodeWithText("ko-fi.com/mohabfismail").assertIsDisplayed()
+        rule.onAllNodesWithText("GitHub Sponsors").assertCountEquals(0)
     }
 
     @Test
@@ -47,9 +56,9 @@ class MadeByCategoryTest {
     }
 
     @Test
-    fun coffeeOpensKofi() {
-        rule.setContent { MadeByCategory() }
-        rule.onNodeWithText("Buy me a coffee").performClick()
+    fun sponsorMeOpensKofi() {
+        rule.setContent { SupportCategory() }
+        rule.onNodeWithText("Sponsor me").performClick()
         val intent = app.nextStartedActivity
         assertEquals(Intent.ACTION_VIEW, intent.action)
         assertEquals("https://ko-fi.com/mohabfismail", intent.data.toString())
