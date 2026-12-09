@@ -135,10 +135,16 @@ class ClaudeOrbControllerTest {
     }
 
     @Test
-    fun claudeAppSpeechFailuresShowAMessageNeverTheChat() = runTest {
+    fun claudeAppMissingMicOpensTheChatForItsAllowButton() = runTest {
         val noMic = Harness(this, settings = claudeApp, availability = SpeechAvailability.NoPermission)
         noMic.controller.onHoldStart(NoActions)
-        assertEquals(listOf<AiError>(AiError.MicPermission), noMic.errors)
+        assertEquals(listOf<ChatStart>(ChatStart.SpeechFailed(AiError.MicPermission)), noMic.opened)
+        assertTrue(noMic.errors.isEmpty())
+        assertTrue(noMic.handoff.calls.isEmpty())
+    }
+
+    @Test
+    fun claudeAppSpeechFailuresShowAMessageNeverTheChat() = runTest {
 
         val silent = Harness(this, settings = claudeApp)
         silent.controller.onHoldStart(NoActions)
@@ -147,7 +153,7 @@ class ClaudeOrbControllerTest {
         silent.speech.emit(SpeechEvent.Final(""))
         assertEquals(listOf<AiError>(AiError.SpeechNotUnderstood), silent.errors)
 
-        for (h in listOf(noMic, silent)) {
+        for (h in listOf(silent)) {
             assertTrue(h.opened.isEmpty())
             assertTrue(h.handoff.calls.isEmpty())
         }

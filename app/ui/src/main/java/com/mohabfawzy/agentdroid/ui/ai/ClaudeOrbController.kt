@@ -139,7 +139,10 @@ class ClaudeOrbController(
         when (start) {
             ChatStart.Keyboard -> handoff.open()
             is ChatStart.Send -> handoff.send(start.text)
-            is ChatStart.SpeechFailed -> showError(start.error)
+            // The chat sheet is the only place with an Allow button for the mic;
+            // a toast would leave no way to grant it in this mode.
+            is ChatStart.SpeechFailed ->
+                if (start.error == AiError.MicPermission) openChat(start) else showError(start.error)
         }
     }
 
