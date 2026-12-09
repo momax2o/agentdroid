@@ -151,6 +151,7 @@ dependencies {
     implementation(project(":agentdroid:glass"))
     implementation(project(":agentdroid:home"))
     implementation(project(":agentdroid:data"))
+    implementation(project(":agentdroid:ai"))
 
     testImplementation(libs.bundles.compose.tests)
     debugImplementation(libs.androidx.compose.ui.test.manifest)

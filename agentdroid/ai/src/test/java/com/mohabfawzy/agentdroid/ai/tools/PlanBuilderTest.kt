@@ -291,6 +291,13 @@ class PlanBuilderTest {
     }
 
     @Test
+    fun trunkZeroNumberGetsAWhatsAppStep() {
+        contacts["Sara"] = one(ContactNumber("+44 (0)20 7946 0018", "442079460018"))
+        val step = build(send("whatsapp"))[0].step
+        assertEquals("442079460018", (step as PlanStep.Message).waDigits)
+    }
+
+    @Test
     fun noWhatsAppIsReportedBeforeCountryCode() {
         whatsApp = null
         contacts["Sara"] = one(local)

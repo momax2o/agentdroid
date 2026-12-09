@@ -10,6 +10,7 @@ import com.mohabfawzy.agentdroid.ai.model.PlanRow
 import com.mohabfawzy.agentdroid.ai.model.PlanStep
 import com.mohabfawzy.agentdroid.ai.model.ToolUse
 import com.mohabfawzy.agentdroid.ai.model.UnresolvedReason
+import com.mohabfawzy.agentdroid.ai.model.waDigitsOf
 import java.time.ZoneId
 
 /**
@@ -101,20 +102,11 @@ class PlanBuilder(
     }
 
     /**
-     * The WhatsApp digits are derived from the written number, which must start with "+" or "00": a
-     * country code is never guessed. A resolver's [ContactNumber.waDigits] is only a cross-check; if it
-     * is missing or names different digits, the row is refused so the row and the intent cannot differ.
+     * The WhatsApp digits are derived from the written number by [waDigitsOf], which needs a "+" or "00"
+     * prefix: a country code is never guessed. A resolver's [ContactNumber.waDigits] is only a cross-check;
+     * if it is missing or names different digits, the row is refused so the row and the intent cannot differ.
      */
-    private fun whatsAppDigits(n: ContactNumber): String? {
-        val written = normalise(n.number)
-        val digits = when {
-            written.startsWith("+") -> written.removePrefix("+")
-            written.startsWith("00") -> written.removePrefix("00")
-            else -> return null
-        }
-        if (digits.isEmpty() || !digits.all { it in '0'..'9' }) return null
-        return digits.takeIf { it == n.waDigits }
-    }
+    private fun whatsAppDigits(n: ContactNumber): String? = waDigitsOf(n.number)?.takeIf { it == n.waDigits }
 
     private fun normalise(number: String) = number.filter { it.isDigit() || it == '+' }
 
