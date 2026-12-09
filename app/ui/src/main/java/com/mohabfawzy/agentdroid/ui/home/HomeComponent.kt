@@ -235,7 +235,8 @@ internal class HomeComponent : ScaffoldComponent(), KoinComponent {
         val artifactSelection = koinInject<ArtifactSelection>()
         val requestedArtifact by artifactSelection.selected.collectAsState()
         LaunchedEffect(requestedArtifact) {
-            if (requestedArtifact != null) actions.openPage(PageKind.Artifacts)
+            // Search is a secondary page: close it, back to Home, then turn to the Artifacts page.
+            showRequestedArtifact(requestedArtifact, closeSearch = { currentState.navigateBack() }, openPage = actions::openPage)
         }
         SideEffect {
             pager = controller
