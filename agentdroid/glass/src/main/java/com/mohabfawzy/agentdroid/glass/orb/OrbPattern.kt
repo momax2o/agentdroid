@@ -26,7 +26,11 @@ class OrbPattern(val rows: List<String>) {
     }
 }
 
-enum class OrbSize(val pattern: OrbPattern, val defaultDiameter: Dp) {
+/**
+ * [breakout] marks the dock orb that rises out of the dock: it sits on a near-solid black disc and its
+ * core breathes in dim red (see [OrbBreakout]); the other sizes keep the white core.
+ */
+enum class OrbSize(val pattern: OrbPattern, val defaultDiameter: Dp, val breakout: Boolean = false) {
     /** 7x7, the dock orb. */
     Dock(
         OrbPattern(
@@ -63,5 +67,24 @@ enum class OrbSize(val pattern: OrbPattern, val defaultDiameter: Dp) {
             ),
         ),
         240.dp,
+    ),
+
+    /** 9x9, the break-out dock orb: 96dp, so the extra size adds detail instead of fatter dots. */
+    Breakout(
+        OrbPattern(
+            listOf(
+                "...ooo...",
+                "..ooooo..",
+                ".ooRRRoo.",
+                "ooRRRRRoo",
+                "ooRRRRRoo",
+                "ooRRRRRoo",
+                ".ooRRRoo.",
+                "..ooooo..",
+                "...ooo...",
+            ),
+        ),
+        96.dp,
+        breakout = true,
     ),
 }
