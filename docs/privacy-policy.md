@@ -1,144 +1,89 @@
-# Privacy Policy
+# Agentdroid Privacy Policy
 
-This policy explains what data we collect, how we use it, and the measures we take to protect it.
+Last updated: 9 December 2026
 
-## 1. Data Collection
+Agentdroid is an Android launcher made by Mohab Fawzy. It is a modified version of
+[Kvaesitso](https://github.com/MM2-0/Kvaesitso). This policy covers Agentdroid only, not Kvaesitso.
 
-Kvaesitso collects and processes data to deliver essential features and improve your experience.
-Unless otherwise specified, all data is stored locally on your device and is inaccessible to other
-apps or users.
+## The short version
 
-#### **Data Collected by Kvaesitso**
+- The developer runs no server for Agentdroid and receives none of your data.
+- There are no ads, analytics or tracking SDKs.
+- Data leaves your phone only through the services listed below.
 
-- **Installed apps:** Names of apps installed on your device.
-- **App usage:** Frequency of app launches.
-- **Location:** Your current location for weather forecasts (only if you enable automatic location
-  and grant location permissions).
-- **Searchable data:**
-    - **Apps and shortcuts**: Data for indexing installed apps and shortcuts.
-    - **Calendar events**: Title, time, location, attendees, and description.
-    - **Contacts**: Name, phone numbers, email addresses, and photos.
-    - **Local files:** File names, paths, sizes, types, metadata (e.g., EXIF, ID3 tags), and
-      thumbnails.
-    - **Cloud files:** Metadata for supported cloud services (e.g., file name, size, owner).
-- **Media playback metadata:** Details about currently playing media.
-- **Crash and error reports:** Debugging information to identify and resolve issues.
-- **Connected accounts:** Credentials for authorized third-party integrations (e.g., Nextcloud,
-  Owncloud).
+## Data kept on your phone
 
-## 2. How We Use Your Data
+To work as a launcher, Agentdroid reads and stores some data on your phone:
 
-- **Local Data Use:** All data is processed locally to enable features such as search, app usage
-  tracking, and weather updates.
-- **Crash Reporting:** Crash data is used to debug and improve the app. Reports are stored locally
-  and shared only if you choose to do so.
-- **Search Functionality:** Search results are generated locally. For third-party services, search
-  queries may be sent to their servers (e.g., weather providers, Wikipedia).
+- Installed apps and shortcuts, and how often you open them.
+- Your home screen layout, widgets and settings.
+- Contacts, calendar events, tasks and files, if you grant access, so you can search them and see your day.
+- Notifications and media playback details, if you grant notification access. This includes Claude Duet
+  messages shown on the Agents page.
+- Your Claude chats and a count of tokens used.
+- Artifacts you pin, with saved pictures of them for offline viewing.
+- Crash reports.
 
-## 3. Data Protection
+## Claude (Anthropic)
 
-We take measures to ensure your data is secure:
+Claude features are optional, use your own Anthropic API key and can be switched off together.
 
-- **Local Storage:** All data is stored on your device in a secure, app-specific directory that
-  cannot be accessed by other apps.
-- **Your Control:** You can delete all app data at any time by uninstalling the app or clearing its
-  storage.
+Your phone sends these to Anthropic:
 
-## 4. Built-In Integrations
+- What you type or say to Claude, the earlier messages of that conversation, and your local date, time and
+  time zone.
+- What happened to the steps Claude proposed: for example that you cancelled, or that a step did not run.
+  When a name is ambiguous, this can include the matching contact or app names. Phone numbers are not included.
+- For home screen import, the screenshots you pick, only after you confirm. They can show widget contents,
+  notification badges and your wallpaper. Agentdroid does not keep them.
 
-Kvaesitso includes built-in integrations that may connect to external services. These are optional
-and can be enabled or disabled in the app settings.
+[Anthropic's privacy policy](https://www.anthropic.com/legal/privacy) applies to what Anthropic receives.
 
-### Weather Providers
+**Your API key** is encrypted with AES-256-GCM using a key held in the Android Keystore. It is sent only to
+Anthropic, to authorize your requests. Agentdroid does not write your key, prompts or replies to logs.
 
-Kvaesitso integrates with several weather providers:
+## Voice
 
-- **OpenWeatherMap, MET Norway, HERE, Bright Sky (Deutscher Wetterdienst):** Location data (current
-  or manually set) is transmitted periodically to these services to provide accurate weather
-  forecasts.
-- Each provider’s privacy policy applies.
+Voice input uses Android's on-device speech recognition (Android 12 or newer). If you turn on spoken
+answers, your phone's text-to-speech engine reads them. If you set the orb to open your keyboard for
+dictation, your keyboard's privacy policy applies.
 
-### Wikipedia
+## Artifacts and claude.ai
 
-When enabled, search queries are sent to Wikipedia servers to display search results. Wikipedia’s
-privacy policy applies.
+Pinned artifacts load from claude.ai inside the app. You sign in on claude.ai's own page. The sign-in
+cookies stay in the app's web view storage, and Agentdroid only checks whether you are signed in.
+Anthropic receives the same kind of requests a browser would send.
 
-## 5. Plugins
+## Other apps you hand text to
 
-Kvaesitso supports plugins that extend the app's functionality. These plugins can be first-party (
-developed by Kvaesitso developers) or third-party (developed by external developers). Plugins are
-optional and can be enabled or disabled in the app settings.
+If you send your words to the Claude app, ChatGPT or MausBot instead, or send a message through WhatsApp,
+SMS or Claude Duet, that app handles them under its own policy.
 
-### Data Shared with Plugins
+## Services inherited from Kvaesitso
 
-When you enable a plugin, the following data may be shared with it, depending on the plugin’s
-functionality:
+- **Weather:** if you allow location or set a place, those coordinates are sent to the weather provider you
+  choose: MET Norway (default), Bright Sky or OpenWeatherMap. Weather can also come from Breezy Weather or a
+  plugin on your phone.
+- **Currency conversion:** exchange rates are downloaded from the European Central Bank. This is on by
+  default and can be turned off in the unit converter settings.
+- **Web search shortcuts:** choosing one opens your query in that website. Adding your own shortcut fetches
+  the website you name.
+- **Plugins:** a plugin you enable may receive your search queries or location. Its own policy applies.
 
-- **Search Queries:** The search queries you enter into the app’s search bar may be shared with
-  plugins
-  to generate results.
-- **Location Data:** If a plugin requires location information (such as a weather or places search
-  plugin), your current location may be shared with that plugin (only if you have granted location
-  permissions).
+## Backups
 
-### Data Stored by Kvaesitso
+If Android backup is on, it can include the launcher's inherited settings and database, such as favorites
+and search settings. Your API key, chats, saved artifact pictures, and Agentdroid's own settings file are
+left out.
 
-Kvaesitso may store copies of the data it receives from plugins locally in its own local storage
-directory. This data is used to enhance performance and provide offline access.
+## Your control
 
-### Plugin Policies
+- Android permissions are optional, and you can revoke them in system settings.
+- You can remove your API key and clear chat history in Claude settings.
+- Uninstalling the app or clearing its storage removes the data it stored on your phone. It does not remove
+  data already sent to a service above, or copies in your Android backup.
+- Crash reports stay on your phone unless you share them yourself.
 
-For more detailed information on how data is handled by specific first-party plugins, please refer
-to **Appendix A: Plugin Policies**.
+## Contact
 
-For third-party plugins, please consult the respective plugin's privacy policy for additional
-details on data usage and protection.
-
-## 6. Crash Reports
-
-Crash reports are stored locally and never shared automatically. They include:
-
-- Technical details about the crash.
-- Device information (e.g., model, operating system).
-
-You can share crash reports manually (e.g., via GitHub). Note that shared reports may become public
-and subject to the **GitHub Privacy Policy**.
-
-## 7. Your Rights and Control
-
-- **Data Access:** All data resides on your device, ensuring you retain full control.
-- **Data Deletion:** Uninstalling the app or clearing its data removes all stored information.
-- **Opt-Out:** Optional integrations and plugins can be enabled or disabled at any time.
-
-## Appendix A: Plugin Policies
-
-### Google Apps Plugin
-
-The Google Plugin enables integrations with Google Drive, Calendar, and Tasks.
-
-#### Data Accessed by the Plugin
-
-- **General Google Account Information:** Account name, email address.
-- **Google Drive:** File metadata (e.g., names, types, sizes, owners).
-- **Google Calendar:** Event details (e.g., title, time, location, attendees, description).
-- **Google Tasks:** Task lists, due dates, and notes.
-
-#### How the Data is Used
-
-The data accessed by the plugin is used to provide search results from your Google Drive, Calendar,
-and Tasks within the Kvaesitso app. This allows you to quickly search for and access your files,
-events, and tasks directly from the app. Kvaesitso may store copies of this data locally, in
-accordance with its own privacy policy. The plugin may also cache data locally for performance
-reasons.
-
-#### How the Data is Protected
-
-All data and credentials are stored securely on your device and in an isolated storage directory
-inaccessible to other apps or users. HTTPS is used to encrypt data transmitted between the app and
-Google services. You can always delete local data by clearing the plugin’s data or uninstalling
-the plugin.
-
-#### Data Shared with Third Parties
-
-Search queries may be sent to Google servers if online results are enabled. Google’s Privacy Policy
-applies.
+Questions: [hello@fawzyismail.com](mailto:hello@fawzyismail.com)

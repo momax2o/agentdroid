@@ -95,11 +95,13 @@ On Windows use `.\gradlew.bat`. Most Agentdroid code lives in [`agentdroid/`](ag
 ## Privacy
 
 - **Your API key is encrypted on the device** (AES-256-GCM with a key held in the Android Keystore) and left out of backups.
-- **What goes to Anthropic:** what you type or say in Claude chat, with the date, time and time zone. Home screen import sends the screenshots you pick, only after you confirm.
+- **What goes to Anthropic:** your Claude conversation, the date, time and time zone, and what happened to the proposed steps (which can include matching contact or app names, never phone numbers). Home screen import sends the screenshots you pick, only after you confirm.
 - **Artifact sign-in happens in the app,** on claude.ai itself. Agentdroid only checks whether you are signed in.
 - **Nothing about your Claude chats is logged.** Keys, prompts and replies are never written to logs, and chats stay on the phone.
 - No analytics or tracking SDKs.
-- Features inherited from Kvaesitso, such as weather and online search, contact their own providers when you use them.
+- Features inherited from Kvaesitso, such as weather, currency rates and web search shortcuts, contact their own providers.
+
+Full details are in the [privacy policy](docs/privacy-policy.md).
 
 ## License
 
@@ -134,6 +136,10 @@ If you find this useful, please [support Kvaesitso](https://github.com/sponsors/
 Third-party libraries and fonts are listed in [CREDITS.md](CREDITS.md).
 
 Agentdroid is an independent project. It is not affiliated with or endorsed by Anthropic, Nothing or the Kvaesitso project. Claude, Nothing OS and other names belong to their owners.
+
+## Contributing
+
+See [contributing.md](contributing.md).
 
 ## Support and contact
 

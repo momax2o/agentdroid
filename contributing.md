@@ -1,6 +1,20 @@
-# Contributing
+# Contributing to Agentdroid
 
-See https://kvaesitso.mm20.de/docs/contributor-guide/ to get started.
+Agentdroid is a personal launcher and a proof of concept, so please
+[open an issue](https://github.com/momax2o/agentdroid/issues) to discuss a change before you write it.
+
+Report problems you see in Agentdroid here, not to [Kvaesitso](https://github.com/MM2-0/Kvaesitso). If a
+bug also happens in Kvaesitso itself, it helps both projects to report it there too.
+
+## Build and test
+
+See [Build](README.md#build) in the README. Run the unit tests before opening a pull request:
+
+```bash
+./gradlew testDebugUnitTest :app:app:testPersonalDebugUnitTest
+```
+
+## Licensing your contribution
 
 By submitting a contribution to this project, you agree that:
 
@@ -14,3 +28,6 @@ By submitting a contribution to this project, you agree that:
   the code or have the necessary permission to share it.
 - **You disclose third-party material.** You will inform the maintainers in the pull request if your
   contribution includes any third-party material that requires special attribution or licensing.
+
+Changes under `plugins/sdk` and `core/shared` are licensed under the Apache License 2.0, like the rest
+of those modules.
