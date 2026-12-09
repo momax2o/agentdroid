@@ -76,6 +76,13 @@ class ArtifactSignInActivity : ComponentActivity() {
         view.loadUrl(ClaudeSignInUrl)
     }
 
+    override fun onResume() {
+        super.onResume()
+        // The artifact page pauses JavaScript timers process-wide while it is off screen. Undo that here,
+        // so the sign-in page is never frozen by it.
+        webView?.resumeTimers()
+    }
+
     override fun onPause() {
         super.onPause()
         // Make sure the session cookie is on disk before the screen goes away.
