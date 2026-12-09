@@ -1,7 +1,10 @@
 package de.mm20.launcher2.ui.settings.about
 
+import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,6 +38,9 @@ fun AboutSettingsScreen() {
     val backStack = LocalBackStack.current
     val context = LocalContext.current
     PreferenceScreen(title = stringResource(R.string.preference_screen_about)) {
+        item {
+            MadeByCategory()
+        }
         item {
             PreferenceCategory {
                 Preference(
@@ -83,19 +89,7 @@ fun AboutSettingsScreen() {
             }
         }
         item {
-            PreferenceCategory(title = stringResource(id = R.string.preference_category_donate)) {
-                Preference(
-                    icon = R.drawable.favorite_24px,
-                    title = "GitHub Sponsors",
-                    summary = "github.com/sponsors/MM2-0",
-                    onClick = {
-
-                        context.startActivity(Intent(Intent.ACTION_VIEW).apply {
-                            data = "https://github.com/sponsors/MM2-0".toUri()
-                        })
-                    }
-                )
-            }
+            SupportCategory()
         }
         item {
             PreferenceCategory(title = stringResource(id = R.string.preference_category_links)) {
@@ -145,5 +139,50 @@ fun AboutSettingsScreen() {
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun MadeByCategory() {
+    val context = LocalContext.current
+    PreferenceCategory {
+        Preference(
+            title = stringResource(R.string.about_made_by_title),
+            summary = stringResource(R.string.about_made_by_summary),
+        )
+        Preference(
+            title = stringResource(R.string.about_email_title),
+            summary = stringResource(R.string.about_email_address),
+            onClick = {
+                context.startOrToast(
+                    Intent(Intent.ACTION_SENDTO, "mailto:hello@fawzyismail.com".toUri())
+                )
+            }
+        )
+    }
+}
+
+@Composable
+internal fun SupportCategory() {
+    val context = LocalContext.current
+    PreferenceCategory(title = stringResource(id = R.string.preference_category_donate)) {
+        Preference(
+            icon = R.drawable.favorite_24px,
+            title = stringResource(R.string.about_coffee_title),
+            summary = stringResource(R.string.about_coffee_summary),
+            onClick = {
+                context.startOrToast(
+                    Intent(Intent.ACTION_VIEW, "https://ko-fi.com/mohabfismail".toUri())
+                )
+            }
+        )
+    }
+}
+
+private fun Context.startOrToast(intent: Intent) {
+    try {
+        startActivity(intent)
+    } catch (e: ActivityNotFoundException) {
+        Toast.makeText(this, R.string.about_no_app_found, Toast.LENGTH_SHORT).show()
     }
 }
