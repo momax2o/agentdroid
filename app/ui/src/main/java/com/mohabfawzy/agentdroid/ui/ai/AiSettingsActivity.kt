@@ -4,6 +4,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
 import android.os.Bundle
+import android.webkit.CookieManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -36,6 +37,10 @@ import com.mohabfawzy.agentdroid.data.AiSettings
 import com.mohabfawzy.agentdroid.data.AskTarget
 import com.mohabfawzy.agentdroid.glass.theme.GlassMaterialTheme
 import com.mohabfawzy.agentdroid.safemode.SafeModeActivity
+import com.mohabfawzy.agentdroid.ui.artifacts.ArtifactSession
+import com.mohabfawzy.agentdroid.ui.artifacts.ArtifactSignInActivity
+import com.mohabfawzy.agentdroid.ui.artifacts.ClaudeOrigin
+import com.mohabfawzy.agentdroid.ui.artifacts.CookieArtifactSession
 import java.time.YearMonth
 import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
@@ -66,6 +71,10 @@ class AiSettingsActivity : ComponentActivity(), KoinComponent {
     private var notInstalled by mutableStateOf<Set<AskTarget>>(emptySet())
     private var test by mutableStateOf<TestState>(TestState.Idle)
     private var replacePrompt by mutableStateOf<ReplacePrompt?>(null)
+    private var artifactsSignedIn by mutableStateOf(false)
+    private val artifactSession: ArtifactSession = CookieArtifactSession {
+        CookieManager.getInstance().getCookie(ClaudeOrigin)
+    }
 
     /** The pasted key while the owner decides about replacing the saved one. Dropped on any answer. */
     private var pendingKey: String? = null
@@ -90,8 +99,13 @@ class AiSettingsActivity : ComponentActivity(), KoinComponent {
                 val data by remember(d) { d?.store?.data ?: emptyFlow() }.collectAsState(initial = ChatData())
                 val usage = summarizeUsage(data.usage, YearMonth.now(ZoneId.systemDefault()).toString())
                 AiSettingsContent(
-                    state = AiSettingsState(keyLastFour, settings, usage, test, replacePrompt, keyLocked, notInstalled),
+                    state = AiSettingsState(
+                        keyLastFour, settings, usage, test, replacePrompt, keyLocked, notInstalled,
+                        artifactsSignedIn = artifactsSignedIn,
+                    ),
                     callbacks = AiSettingsCallbacks(
+                        onArtifactsSignIn = { startActivity(ArtifactSignInActivity.intent(this)) },
+                        onArtifactsSignOut = ::signOutOfArtifacts,
                         onPasteKey = ::pasteKey,
                         onRemoveKey = ::removeKey,
                         onTest = ::testConnection,
@@ -122,6 +136,14 @@ class AiSettingsActivity : ComponentActivity(), KoinComponent {
         super.onResume()
         // The owner may have installed an app while this screen was in the background.
         deps?.let { notInstalled = missingApps(it.handoff) }
+        artifactsSignedIn = artifactSession.isSignedIn()
+    }
+
+    private fun signOutOfArtifacts() {
+        lifecycleScope.launch {
+            artifactSession.signOut()
+            artifactsSignedIn = artifactSession.isSignedIn()
+        }
     }
 
     override fun onDestroy() {

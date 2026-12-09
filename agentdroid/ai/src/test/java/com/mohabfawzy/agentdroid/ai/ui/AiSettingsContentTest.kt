@@ -53,7 +53,8 @@ class AiSettingsContentTest {
         replacePrompt: ReplacePrompt? = null,
         keyLocked: Boolean = false,
         notInstalled: Set<AskTarget> = emptySet(),
-    ) = AiSettingsState(keyLastFour, settings, usage, test, replacePrompt, keyLocked, notInstalled)
+        artifactsSignedIn: Boolean = false,
+    ) = AiSettingsState(keyLastFour, settings, usage, test, replacePrompt, keyLocked, notInstalled, artifactsSignedIn)
 
     private fun show(
         state: AiSettingsState,
@@ -78,11 +79,33 @@ class AiSettingsContentTest {
         onClearHistory: () -> Unit = {},
         onConfirmReplace: () -> Unit = {},
         onDismissReplace: () -> Unit = {},
+        onArtifactsSignIn: () -> Unit = {},
+        onArtifactsSignOut: () -> Unit = {},
     ) = AiSettingsCallbacks(
         onPasteKey = onPasteKey, onRemoveKey = onRemoveKey, onTest = {}, onModel = {}, onVoiceInput = {},
         onLanguage = {}, onSpeak = {}, onClearHistory = onClearHistory, onBack = {},
         onConfirmReplace = onConfirmReplace, onDismissReplace = onDismissReplace,
+        onArtifactsSignIn = onArtifactsSignIn, onArtifactsSignOut = onArtifactsSignOut,
     )
+
+    @Test
+    fun artifactsCardShowsSignInWhenSignedOut() {
+        var signInTapped = false
+        show(state(artifactsSignedIn = false), callbacks(onArtifactsSignIn = { signInTapped = true }))
+        rule.onNodeWithText("Artifacts").assertExists()
+        rule.onNodeWithText("Not signed in").assertExists()
+        rule.onNodeWithTag(ArtifactsSignInTag).performScrollTo().performClick()
+        assertTrue(signInTapped)
+    }
+
+    @Test
+    fun artifactsCardShowsSignOutAndStatusWhenSignedIn() {
+        var signOutTapped = false
+        show(state(artifactsSignedIn = true), callbacks(onArtifactsSignOut = { signOutTapped = true }))
+        rule.onNodeWithText("Signed in to claude.ai").assertExists()
+        rule.onNodeWithTag(ArtifactsSignOutTag).performScrollTo().performClick()
+        assertTrue(signOutTapped)
+    }
 
     @Test
     fun fourTargetRowsRenderWithTheirNotesAndSelectionCallsBack() {

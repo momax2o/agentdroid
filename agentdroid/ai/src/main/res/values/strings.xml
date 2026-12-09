@@ -141,6 +141,12 @@
     <string name="ai_lang_ar">Arabic (Egypt)</string>
     <string name="ai_settings_speak">Speak answers aloud</string>
     <string name="ai_settings_usage">This month</string>
+    <string name="ai_settings_artifacts">Artifacts</string>
+    <string name="ai_settings_artifacts_body">Sign in to see your private artifacts on the Artifacts page. Agentdroid only checks that you are signed in. It never reads or stores your session.</string>
+    <string name="ai_settings_artifacts_signed_in">Signed in to claude.ai</string>
+    <string name="ai_settings_artifacts_signed_out">Not signed in</string>
+    <string name="ai_settings_artifacts_sign_in">Sign in to claude.ai</string>
+    <string name="ai_settings_artifacts_sign_out">Sign out of claude.ai</string>
     <!-- %1$s is the provider ("Claude"), %2$s the token count, %3$s the cost. -->
     <string name="ai_settings_usage_line">%1$s · %2$s tokens · about %3$s</string>
     <string name="ai_settings_usage_unpriced">%1$s · %2$s tokens · about %3$s · some not priced</string>

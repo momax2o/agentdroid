@@ -195,6 +195,10 @@
     <string name="artifacts_pinned">Pinned to Artifacts</string>
     <string name="artifacts_updated">Updated in Artifacts</string>
     <string name="artifacts_pin_refused">Couldn\'t pin that link. Try again.</string>
+    <string name="artifacts_sign_in_title">Sign in to claude.ai</string>
+    <string name="artifacts_sign_in_done">Done</string>
+    <string name="artifacts_debug_open_title">Open a link (debug build)</string>
+    <string name="artifacts_debug_open">Open</string>
 
     <!-- Drawer -->
     <string name="drawer_for_now">For now</string>

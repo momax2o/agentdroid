@@ -126,6 +126,13 @@
             android:exported="false"
             android:theme="@style/LauncherTheme" />
 
+        <!-- claude.ai sign-in for the Artifacts page, opened from Claude settings. Not exported. -->
+        <activity
+            android:name="com.mohabfawzy.agentdroid.ui.artifacts.ArtifactSignInActivity"
+            android:exported="false"
+            android:theme="@style/LauncherTheme"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- Share target: "Pin to Artifacts" from Android's share sheet (text only). -->
         <activity
             android:name="com.mohabfawzy.agentdroid.ui.artifacts.PinArtifactActivity"

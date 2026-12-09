@@ -57,6 +57,8 @@ const val RemoveKeyTag = "ai-settings-remove"
 const val TestConnectionTag = "ai-settings-test"
 const val TestResultTag = "ai-settings-test-result"
 const val ClearHistoryTag = "ai-settings-clear"
+const val ArtifactsSignInTag = "ai-settings-artifacts-sign-in"
+const val ArtifactsSignOutTag = "ai-settings-artifacts-sign-out"
 fun targetRowTag(target: AskTarget) = "ai-settings-target-${target.name}"
 fun modelRowTag(id: String) = "ai-settings-model-$id"
 
@@ -79,6 +81,8 @@ data class AiSettingsState(
     val keyLocked: Boolean = false,
     /** The app targets that are not on this phone. */
     val notInstalled: Set<AskTarget> = emptySet(),
+    /** claude.ai has a session on this phone (the cookie's name is checked, never its value). */
+    val artifactsSignedIn: Boolean = false,
 )
 
 data class AiSettingsCallbacks(
@@ -94,6 +98,8 @@ data class AiSettingsCallbacks(
     val onBack: () -> Unit,
     val onConfirmReplace: () -> Unit = {},
     val onDismissReplace: () -> Unit = {},
+    val onArtifactsSignIn: () -> Unit = {},
+    val onArtifactsSignOut: () -> Unit = {},
 )
 
 /** The Claude settings: one card per section in a scrolling column. The key is never an editable field. */
@@ -123,6 +129,7 @@ fun AiSettingsContent(state: AiSettingsState, callbacks: AiSettingsCallbacks, mo
         DefaultTargetCard(state, callbacks)
         BasicText(stringResource(R.string.ai_target_hint), style = GlassTheme.typography.meta)
         KeyCard(state, callbacks, onRemove = { confirmRemove = true })
+        ArtifactsCard(state, callbacks)
         TestCard(state.test, callbacks.onTest)
         ModelCard(state.settings.model, callbacks.onModel)
         VoiceCard(state.settings, callbacks)
@@ -223,6 +230,37 @@ private fun KeyCard(state: AiSettingsState, callbacks: AiSettingsCallbacks, onRe
                 style = GlassButtonStyle.Secondary,
                 modifier = Modifier.fillMaxWidth().testTag(RemoveKeyTag),
             )
+        }
+    }
+}
+
+/** Sign in to claude.ai for the Artifacts page. Sign-in itself happens in its own screen, never here. */
+@Composable
+private fun ArtifactsCard(state: AiSettingsState, callbacks: AiSettingsCallbacks) {
+    GlassCard(Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            SectionTitle(stringResource(R.string.ai_settings_artifacts))
+            BasicText(stringResource(R.string.ai_settings_artifacts_body), style = GlassTheme.typography.meta)
+            val line = if (state.artifactsSignedIn) {
+                stringResource(R.string.ai_settings_artifacts_signed_in)
+            } else {
+                stringResource(R.string.ai_settings_artifacts_signed_out)
+            }
+            BasicText(line, style = GlassTheme.typography.body)
+            if (state.artifactsSignedIn) {
+                GlassButton(
+                    stringResource(R.string.ai_settings_artifacts_sign_out),
+                    onClick = callbacks.onArtifactsSignOut,
+                    style = GlassButtonStyle.Secondary,
+                    modifier = Modifier.fillMaxWidth().testTag(ArtifactsSignOutTag),
+                )
+            } else {
+                GlassButton(
+                    stringResource(R.string.ai_settings_artifacts_sign_in),
+                    onClick = callbacks.onArtifactsSignIn,
+                    modifier = Modifier.fillMaxWidth().testTag(ArtifactsSignInTag),
+                )
+            }
         }
     }
 }
