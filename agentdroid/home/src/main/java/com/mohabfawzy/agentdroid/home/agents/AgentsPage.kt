@@ -115,6 +115,7 @@ fun AgentsPage(
     listState: LazyListState,
     modifier: Modifier = Modifier,
     nowMillis: () -> Long = System::currentTimeMillis,
+    leading: LazyListScope.() -> Unit = {},
 ) {
     val state by source.state.collectAsState(initial = null)
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -186,6 +187,7 @@ fun AgentsPage(
                 notice = if (threadOpen) null else notice,
                 onDismissNotice = { notice = null },
                 nowMillis = nowMillis,
+                leading = leading,
             )
         }
         if (threadOpen) {

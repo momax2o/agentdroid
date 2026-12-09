@@ -152,6 +152,8 @@ dependencies {
     implementation(project(":agentdroid:home"))
     implementation(project(":agentdroid:data"))
     implementation(project(":agentdroid:ai"))
+    implementation(project(":agentdroid:core"))
+    implementation(project(":agentdroid:duet"))
 
     testImplementation(project(":agentdroid:core"))
     testImplementation(libs.bundles.compose.tests)

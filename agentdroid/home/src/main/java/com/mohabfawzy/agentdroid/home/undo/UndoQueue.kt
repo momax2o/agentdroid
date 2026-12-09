@@ -75,22 +75,26 @@ class UndoQueue(
         commit: suspend () -> Unit,
     ): Long {
         val previous: Held?
+        var refused: Held? = null
         val id: Long
         synchronized(lock) {
-            previous = held?.takeIf { startCommitLocked(it) }
+            val displaced = held
+            previous = displaced?.takeIf { startCommitLocked(it) }
+            if (displaced != null && previous == null) refused = displaced
             id = ++lastId
             val pending = Pending(id, label, now() + timeoutMillis, hiddenKeys)
             held = Held(pending, onLeave, onUndo, commit)
             _current.value = pending
             publishHiddenLocked()
         }
+        refused?.onUndo?.invoke()
         previous?.let { runCommit(it) }
         return id
     }
 
     /**
      * The user pressed Undo: drop the offer. Its commit never runs, and its `onUndo` runs once
-     * (outside the lock). Expiry and a displacing offer never call it.
+     * (outside the lock). So does an offer dropped on leave (see [OnLeave.Drop]); a committed offer never does.
      */
     fun undo(id: Long) {
         val dropped: Held
@@ -106,13 +110,17 @@ class UndoQueue(
     /** The hold ran out: commit the offer if it is still the current one. */
     suspend fun expire(id: Long) {
         val claimed: Held?
+        var refused: Held? = null
         synchronized(lock) {
             val h = held?.takeIf { it.pending.id == id } ?: return
             held = null
             _current.value = null
             claimed = h.takeIf { startCommitLocked(it) }
+            if (claimed == null) refused = h
             publishHiddenLocked()
         }
+        // A dropped offer is undone exactly as if Undo were pressed, so its owner can restore the draft.
+        refused?.onUndo?.invoke()
         claimed?.let { runCommit(it) }
     }
 

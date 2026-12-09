@@ -247,7 +247,7 @@ class UndoQueueTest {
     }
 
     @Test
-    fun expiredNeverRunsOnUndo() = runBlocking {
+    fun committedOfferNeverRunsOnUndo() = runBlocking {
         val q = queue()
         val first = q.offer("one", 5_000, setOf("a"), onUndo = { log += "undone1" }) { log += "c1" }
         q.expire(first)
@@ -255,5 +255,22 @@ class UndoQueueTest {
         q.offer("two", 5_000, setOf("b"), onUndo = { log += "undone2" }) { log += "c2" }
         q.offer("three", 5_000, setOf("c")) { log += "c3" } // displaces "two": commits it, never undoes it
         assertEquals(listOf("c1", "c2"), log)
+    }
+
+    @Test
+    fun droppedOnExpiryRunsOnUndoOnce() = runBlocking {
+        val q = queue(canCommit = { false })
+        val id = q.offer("x", 5_000, setOf("k"), onUndo = { log += "undone" }) { log += "committed" }
+        q.expire(id)
+        q.undo(id)
+        assertEquals(listOf("undone"), log)
+    }
+
+    @Test
+    fun droppedByDisplacementRunsOnUndoOnce() = runBlocking {
+        val q = queue(canCommit = { false })
+        q.offer("one", 5_000, setOf("a"), onUndo = { log += "undone1" }) { log += "c1" }
+        q.offer("two", 5_000, setOf("b"), onUndo = { log += "undone2" }) { log += "c2" }
+        assertEquals(listOf("undone1"), log)
     }
 }

@@ -51,6 +51,7 @@ import com.mohabfawzy.agentdroid.home.R as HomeR
 import com.mohabfawzy.agentdroid.home.layout.DockLayout
 import com.mohabfawzy.agentdroid.ui.ai.ClaudeOrbController
 import com.mohabfawzy.agentdroid.ui.ai.selectOrb
+import com.mohabfawzy.agentdroid.ui.duet.DuetSheetHost
 import com.mohabfawzy.agentdroid.home.undo.UndoQueue
 import com.mohabfawzy.agentdroid.ui.home.edit.HomeSettingsSheet
 import com.mohabfawzy.agentdroid.ui.home.edit.LocalHomeDrag
@@ -456,6 +457,12 @@ internal class HomeComponent : ScaffoldComponent(), KoinComponent {
                             )
                         },
                     )
+                },
+                // The Duet sheet: above the chrome, below the Undo toast and Plan 4's overlay.
+                sheetHosts = {
+                    DuetSheetHost(setScaffoldLocked = { locked ->
+                        scope.launch { if (locked) currentState.lock(hideSearchBar = true) else currentState.unlock() }
+                    })
                 },
                 // The Undo toast sits above the pager, the chrome and (Task 6) the sheet hosts;
                 // Plan 4's AI overlay goes above it.

@@ -22,6 +22,7 @@
     <string name="duet_nothing_waiting">Nothing is waiting on you.</string>
     <string name="duet_reply_gone">This message is gone from Duet, so nothing was sent. Open Claude to reply.</string>
     <string name="duet_reply_failed">Couldn\'t send. Try again, or open Claude.</string>
+    <string name="duet_reply_not_sent">Not sent, because Home was closed.</string>
     <string name="duet_open_failed">Couldn\'t open Claude Duet.</string>
     <string name="duet_back">Back</string>
     <string name="duet_close">Close</string>
