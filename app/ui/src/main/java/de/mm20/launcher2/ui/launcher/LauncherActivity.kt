@@ -2,7 +2,9 @@ package de.mm20.launcher2.ui.launcher
 
 import android.content.Intent
 import com.android.launcher3.GestureNavContract
+import com.mohabfawzy.agentdroid.ui.artifacts.ArtifactWebHost
 import de.mm20.launcher2.ui.launcher.scaffold.ScaffoldPage
+import org.koin.android.ext.android.getKoin
 
 
 class LauncherActivity: SharedLauncherActivity(LauncherActivityMode.Launcher) {
@@ -22,5 +24,11 @@ class LauncherActivity: SharedLauncherActivity(LauncherActivityMode.Launcher) {
     override fun onPause() {
         super.onPause()
         enterHomeTransitionManager.clear()
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        // Frees the artifact web view under memory pressure, but only while the Artifacts page is hidden.
+        getKoin().get<ArtifactWebHost>().onTrimMemory(level)
     }
 }

@@ -179,6 +179,12 @@
     <string name="artifacts_offline">Offline · last updated %1$s</string>
     <string name="artifacts_sign_in">Sign in to view</string>
     <string name="artifacts_gone">Link no longer available</string>
+    <string name="artifacts_gone_hint">Unpin it to remove it from this page.</string>
+    <string name="artifacts_offline_plain">You\'re offline. Connect to see this artifact.</string>
+    <string name="artifacts_sign_in_button">Sign in</string>
+    <string name="artifacts_sign_in_again">Sign in again</string>
+    <string name="artifacts_reload">Reload</string>
+    <string name="artifacts_crashed">This page stopped working.</string>
     <string name="artifacts_open_browser">Open in browser</string>
     <string name="artifacts_unpin">Unpin</string>
     <string name="artifacts_tab_a11y">%1$s, tab %2$d of %3$d</string>

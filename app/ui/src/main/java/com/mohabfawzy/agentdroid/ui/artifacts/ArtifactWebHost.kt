@@ -42,11 +42,6 @@ class ArtifactWebHost(
     private val _state = MutableStateFlow<WebState>(WebState.Idle)
     val state: StateFlow<WebState> = _state.asStateFlow()
 
-    private val _generation = MutableStateFlow(0)
-
-    /** Goes up by one each time a new WebView is built, so a surface can re-attach it. */
-    val generation: StateFlow<Int> = _generation.asStateFlow()
-
     private var webView: WebView? = null
     private var requestedUrl: String? = null
     private var loadedUrl: String? = null
@@ -123,7 +118,6 @@ class ArtifactWebHost(
         CookieManager.getInstance().setAcceptThirdPartyCookies(view, false)
         view.setOnTouchListener(SwipeGuard())
         view.webViewClient = policy()
-        _generation.value = _generation.value + 1
         applyVisibility(view)
         return view
     }
