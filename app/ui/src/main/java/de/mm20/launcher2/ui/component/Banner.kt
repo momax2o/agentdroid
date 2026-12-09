@@ -9,14 +9,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.CardDefaults
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.Text
+import com.mohabfawzy.agentdroid.glass.theme.GlassTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
@@ -27,19 +28,19 @@ fun Banner(
     modifier: Modifier = Modifier,
     text: String,
     @DrawableRes icon: Int,
-    color: Color = MaterialTheme.colorScheme.surfaceContainer,
+    color: Color = Color.Transparent,
     primaryAction: (@Composable () -> Unit)? = null,
     secondaryAction: (@Composable () -> Unit)? = null,
 ) {
-    OutlinedCard(
-        modifier = modifier,
-        colors = CardDefaults.outlinedCardColors(
-            containerColor = color,
-            contentColor = MaterialTheme.colorScheme.secondary,
-        ),
-        shape = MaterialTheme.shapes.small,
+    val glass = GlassTheme.colors
+    val shape = GlassTheme.shapes.inner
+    // Glass: no opaque fill (the widget card is the glass), hairline outline.
+    Column(
+        modifier = modifier
+            .clip(shape)
+            .background(color)
+            .border(1.dp, glass.chipOutline, shape),
     ) {
-        Column {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -49,13 +50,13 @@ fun Banner(
                 Icon(
                     modifier = Modifier.padding(end = 16.dp).size(24.dp),
                     painter = painterResource(icon),
-                    contentDescription = null
+                    contentDescription = null,
+                    tint = glass.textSecondary,
                 )
-                Text(
+                BasicText(
                     text = text,
-                    modifier = Modifier
-                        .weight(1f),
-                    style = MaterialTheme.typography.bodySmallEmphasized
+                    modifier = Modifier.weight(1f),
+                    style = GlassTheme.typography.body,
                 )
             }
             if (secondaryAction != null || primaryAction != null) {
@@ -77,6 +78,5 @@ fun Banner(
                 }
             }
 
-        }
     }
 }

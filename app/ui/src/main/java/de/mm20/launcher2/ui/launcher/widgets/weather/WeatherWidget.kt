@@ -84,6 +84,8 @@ import de.mm20.launcher2.preferences.MeasurementSystem
 import de.mm20.launcher2.preferences.TimeFormat
 import de.mm20.launcher2.ui.R
 import de.mm20.launcher2.ui.common.WeatherLocationSearchDialog
+import com.mohabfawzy.agentdroid.glass.controls.GlassButton
+import com.mohabfawzy.agentdroid.glass.controls.GlassButtonStyle
 import de.mm20.launcher2.ui.component.Banner
 import de.mm20.launcher2.ui.component.MissingPermissionBanner
 import de.mm20.launcher2.ui.component.weather.AnimatedWeatherIcon
@@ -142,21 +144,11 @@ fun WeatherWidget(widget: WeatherWidget) {
                 text = stringResource(R.string.weather_widget_no_provider),
                 icon = R.drawable.error_24px,
                 primaryAction = {
-                    Button(
-                        onClick = {
-                            viewModel.openSettings(context)
-                        },
-                        contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
-                    ) {
-                        Icon(
-                            painterResource(R.drawable.open_in_new_24px),
-                            null,
-                            modifier = Modifier
-                                .padding(end = ButtonDefaults.IconSpacing)
-                                .size(ButtonDefaults.IconSize)
-                        )
-                        Text(stringResource(R.string.settings))
-                    }
+                    GlassButton(
+                        text = stringResource(R.string.settings),
+                        onClick = { viewModel.openSettings(context) },
+                        icon = R.drawable.open_in_new_24px,
+                    )
                 }
             )
         }
@@ -174,13 +166,11 @@ fun WeatherWidget(widget: WeatherWidget) {
                         viewModel.requestLocationPermission(context as AppCompatActivity)
                     },
                     secondaryAction = {
-                        OutlinedButton(onClick = {
-                            showLocationDialog = true
-                        }) {
-                            Text(
-                                stringResource(R.string.weather_widget_set_location),
-                            )
-                        }
+                        GlassButton(
+                            text = stringResource(R.string.weather_widget_set_location),
+                            onClick = { showLocationDialog = true },
+                            style = GlassButtonStyle.Secondary,
+                        )
                     }
                 )
             }

@@ -1,12 +1,11 @@
 package de.mm20.launcher2.ui.component
 
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.mohabfawzy.agentdroid.glass.controls.GlassButton
 import de.mm20.launcher2.ui.R
 
 @Composable
@@ -21,14 +20,11 @@ fun MissingPermissionBanner(
         text = text,
         icon = R.drawable.lock_24px,
         primaryAction = {
-            Button(
+            GlassButton(
+                text = stringResource(R.string.grant_permission),
+                onClick = onClick,
                 modifier = Modifier.padding(start = 8.dp),
-                onClick = onClick
-            ) {
-                Text(
-                    stringResource(R.string.grant_permission),
-                )
-            }
+            )
         },
         secondaryAction = secondaryAction
     )
