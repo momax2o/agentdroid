@@ -10,6 +10,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -126,19 +127,26 @@ internal fun HomeDock(
     }
     val pointerDown by rememberUpdatedState(onPointerDownChange)
 
+    // Landscape: a cell is a fifth of the screen wide, and an icon with no label is square
+    // (GridItem's aspectRatio), so the dock would grow to a third of the screen. Cap each cell
+    // at the icon and its padding; portrait keeps the full cell.
+    val compact = isLandscape()
+
     DockBar(
         cells = cells,
-        slot = slot,
+        slot = { position -> CompactCell(compact) { slot(position) } },
         orb = {
-            DockOrb(
-                mode = orbMode,
-                description = orbDescription,
-                needsYou = needsYou,
-                breathKey = breathKey,
-                actions = actions,
-                customActions = customActions,
-                editMode = editMode,
-            )
+            CompactCell(compact) {
+                DockOrb(
+                    mode = orbMode,
+                    description = orbDescription,
+                    needsYou = needsYou,
+                    breathKey = breathKey,
+                    actions = actions,
+                    customActions = customActions,
+                    editMode = editMode,
+                )
+            }
         },
         modifier = modifier
             .testTag(HomeDockTag)
@@ -160,6 +168,16 @@ internal fun HomeDock(
                 }
             },
     )
+}
+
+/** [content] as is, or in landscape ([compact]) at most [DockCompactCell] wide, which caps its height too. */
+@Composable
+private fun CompactCell(compact: Boolean, content: @Composable () -> Unit) {
+    if (compact) {
+        Box(Modifier.widthIn(max = DockCompactCell), contentAlignment = Alignment.Center) { content() }
+    } else {
+        content()
+    }
 }
 
 /**

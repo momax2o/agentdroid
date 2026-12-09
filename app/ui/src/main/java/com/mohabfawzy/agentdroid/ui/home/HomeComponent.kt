@@ -117,7 +117,12 @@ internal class HomeComponent : ScaffoldComponent(), KoinComponent {
     private val todayHits = TodayHitMap()
     private val agentsListState = LazyListState()
 
+    /** The landscape Your apps grids scroll, one position per page (portrait never scrolls them). */
+    private val appsScrolls = HashMap<Int, ScrollState>()
+    internal fun appsScroll(appsIndex: Int): ScrollState = appsScrolls.getOrPut(appsIndex) { ScrollState(0) }
+
     internal var settledKind: PageKind? by mutableStateOf(null)
+    private var settledAppsIndex by mutableStateOf(0)
     private var dockPointerDown by mutableStateOf(false)
     private var resumed by mutableStateOf(false)
 
@@ -125,6 +130,7 @@ internal class HomeComponent : ScaffoldComponent(), KoinComponent {
         when (settledKind) {
             PageKind.Today -> todayScroll.isAtTop()
             PageKind.Agents -> agentsListState.isAtTop()
+            PageKind.Apps -> appsScroll(settledAppsIndex).isAtTop()
             else -> true
         }
     }
@@ -133,6 +139,7 @@ internal class HomeComponent : ScaffoldComponent(), KoinComponent {
         dockPointerDown || when (settledKind) {
             PageKind.Today -> todayScroll.isAtBottom()
             PageKind.Agents -> agentsListState.isAtBottom()
+            PageKind.Apps -> appsScroll(settledAppsIndex).isAtBottom()
             else -> true
         }
     }
@@ -258,6 +265,7 @@ internal class HomeComponent : ScaffoldComponent(), KoinComponent {
         LaunchedEffect(controller) {
             snapshotFlow { controller.pagerState.settledPage }.collect { page ->
                 settledKind = currentUi.pages.getOrNull(page)?.ref?.kind
+                settledAppsIndex = currentUi.pages.getOrNull(page)?.ref?.appsIndex ?: 0
                 if (page == currentUi.homeIndex) breathKey++
             }
         }
@@ -391,6 +399,8 @@ internal class HomeComponent : ScaffoldComponent(), KoinComponent {
                         if (isApps) ui.resolved.untouchableOn(page.ref.appsIndex) else emptyList()
                     }
                     val isToday = page.ref.kind == PageKind.Today
+                    val minCell = appsMinCellHeight()
+                    val pageScroll = appsScroll(page.ref.appsIndex)
                     val isEmptyAt: (Offset) -> Boolean = { offset ->
                         if (isToday) todayHits.isEmptyAt(offset) else if (!isApps) true else with(density) {
                             isEmptyAtPage(
@@ -403,14 +413,20 @@ internal class HomeComponent : ScaffoldComponent(), KoinComponent {
                                 size = GridSize(),
                                 occupied = occupied,
                                 layoutDirection = direction,
+                                minCellHeight = minCell.roundToPx(),
+                                scrollY = pageScroll.value,
                             )
                         }
                     }
                     if (isApps && !edit.active && pageSize.height > 0) {
                         SideEffect {
-                            val gridHeight = pageSize.height -
+                            val viewportHeight = pageSize.height -
                                 with(density) { padding.calculateTopPadding().roundToPx() + padding.calculateBottomPadding().roundToPx() }
-                            gridCellHeightDp = with(density) { gridHeight.toDp().value } / GridSize().rows
+                            // The same height HomeGridLayout lays out with (taller than the page in landscape).
+                            val rows = GridSize().rows
+                            gridCellHeightDp = with(density) {
+                                gridHeight(viewportHeight, rows, minCell.roundToPx()).toDp().value
+                            } / rows
                         }
                     }
                     val pageModifier = Modifier
@@ -428,7 +444,7 @@ internal class HomeComponent : ScaffoldComponent(), KoinComponent {
                         PageKind.Today -> CompositionLocalProvider(LocalTodayHits provides todayHits) {
                             TodayPage(todayScroll, edit.active, pageModifier)
                         }
-                        PageKind.Apps -> AppsGridPage(page.ref.appsIndex, ui.resolved, edit.active, pageModifier)
+                        PageKind.Apps -> AppsGridPage(page.ref.appsIndex, ui.resolved, edit.active, pageModifier, pageScroll)
                         PageKind.Agents -> AgentsPageHost(agentsListState, pageModifier)
                         PageKind.Artifacts -> ArtifactsPageHost(
                             pageVisible = resumed && settledKind == PageKind.Artifacts,

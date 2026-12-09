@@ -3,6 +3,7 @@ package de.mm20.launcher2.ui.launcher.scaffold
 import com.mohabfawzy.agentdroid.ui.ai.EnterAction
 import com.mohabfawzy.agentdroid.ui.ai.LocalAskClaude
 import com.mohabfawzy.agentdroid.ui.ai.enterAction
+import android.content.res.Configuration
 import android.app.WallpaperManager
 import android.view.animation.PathInterpolator
 import androidx.activity.compose.LocalActivity
@@ -101,6 +102,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -1132,7 +1134,8 @@ internal fun LauncherScaffold(
         val isFilterBarVisible =
             (state.currentProgress == 1f && state.currentComponent is SearchComponent ||
                     state.currentProgress == 0f && config.homeComponent is SearchComponent) &&
-                    filterBar && WindowInsets.isImeVisible
+                    filterBar && WindowInsets.isImeVisible &&
+                    keyboardFilterBarFits(LocalConfiguration.current)
 
 
         val imeCurrent = WindowInsets.ime.getBottom(LocalDensity.current).toFloat()
@@ -1919,3 +1922,12 @@ private fun Modifier.searchBarAnimation(
     return this then (component?.searchBarModifier(state, modifier)
         ?: modifier) then Modifier.padding(insets)
 }
+
+/**
+ * Whether the keyboard's filter-chip row has room. On a landscape phone (under 480dp tall) the
+ * keyboard, the search bar and the 50dp chip row leave no height for results, not even the
+ * "Ask Claude" row, so the row is left out there; the search bar's filter button still opens
+ * the filters. Portrait and tall landscape windows (tablets) keep the row.
+ */
+internal fun keyboardFilterBarFits(configuration: Configuration): Boolean =
+    !(configuration.screenWidthDp > configuration.screenHeightDp && configuration.screenHeightDp < 480)

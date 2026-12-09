@@ -1,6 +1,10 @@
 package com.mohabfawzy.agentdroid.ui.home
 
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -87,7 +91,13 @@ internal class AppsGridCells(
  * under its contents (R32). Every removal goes through `LocalRemovalActions`.
  */
 @Composable
-fun AppsGridPage(appsIndex: Int, resolved: ResolvedHome<Application>, editMode: Boolean, modifier: Modifier) {
+fun AppsGridPage(
+    appsIndex: Int,
+    resolved: ResolvedHome<Application>,
+    editMode: Boolean,
+    modifier: Modifier,
+    scroll: ScrollState = rememberScrollState(),
+) {
     val cells = remember(editMode) { homeCells(editMode) }
     val vm = LocalHomeVM.current
     val removal = LocalRemovalActions.current
@@ -119,6 +129,7 @@ fun AppsGridPage(appsIndex: Int, resolved: ResolvedHome<Application>, editMode: 
         editMode = editMode,
         cells = cells,
         modifier = modifier,
+        scroll = scroll,
         folderSheet = { folder, edit, dismiss ->
             val entry = resolved.grid.firstOrNull { (it.item as? ResolvedItem.Folder)?.folder?.id == folder.folder.id }?.entry
             HomeFolderSheet(
@@ -174,6 +185,9 @@ private fun homeCells(editMode: Boolean) = AppsGridCells(
  *   A folder then has a guard too, whose tap opens it as its own tap did; it keeps its
  *   semantics. A stack gets the gesture through `LocalStackDragGesture`: an overlay over its
  *   widgets takes the long press, so neither the widgets nor the stack's pager can take it over.
+ * - **Landscape:** with [minCellHeight] above 0 (the default there) a row is never shorter than
+ *   that, so an icon and its label always fit; the page then scrolls with [scroll] instead of
+ *   squeezing 6 rows into the height left above the dock. Portrait is untouched (0).
  * - **Unresolved apps** are not in `resolved.grid`; they draw nothing and their cell stays
  *   taken (see [isEmptyAt] with `resolved.occupiedOn(page)`).
  * - **Stacks** fill the width of their block; entries held by an undo offer are not drawn.
@@ -186,6 +200,8 @@ internal fun AppsGridContent(
     cells: AppsGridCells,
     modifier: Modifier = Modifier,
     size: GridSize = GridSize(),
+    minCellHeight: Dp = appsMinCellHeight(),
+    scroll: ScrollState = rememberScrollState(),
     folderSheet: @Composable (ResolvedItem.Folder<Application>, editMode: Boolean, onDismiss: () -> Unit) -> Unit,
     onEditTap: (ResolvedEntry<Application>) -> Unit = {},
 ) {
@@ -216,7 +232,13 @@ internal fun AppsGridContent(
             HomeGridLayout(
                 size = size,
                 entries = entries,
-                modifier = Modifier.fillMaxSize().padding(horizontal = AppsPageSidePadding).then(dropTarget),
+                modifier = Modifier
+                    .fillMaxSize()
+                    // Landscape: the rows keep [minCellHeight] and the grid scrolls (see HomeGridLayout).
+                    .then(if (minCellHeight > 0.dp) Modifier.verticalScroll(scroll) else Modifier)
+                    .padding(horizontal = AppsPageSidePadding)
+                    .then(dropTarget),
+                minCellHeight = minCellHeight,
             ) { entry ->
                 when (val item = entry.item) {
                     is ResolvedItem.App -> EditTapGuard(

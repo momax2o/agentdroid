@@ -9,7 +9,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import com.mohabfawzy.agentdroid.data.GridEntry
 import com.mohabfawzy.agentdroid.home.layout.GridSize
 import com.mohabfawzy.agentdroid.home.layout.ResolvedEntry
@@ -23,6 +25,10 @@ import kotlin.math.roundToInt
  * in. Columns run from the start side, so they mirror in right-to-left. Entries
  * that do not fit the grid are not placed.
  *
+ * With a [minCellHeight] the rows are never shorter than that: when the height the parent
+ * gives is less than `rows * minCellHeight` the layout is taller than the parent (put it in a
+ * vertical scroll), and [gridHeight] says by how much. With 0 the rows share the height given.
+ *
  * Cell edges are rounded from the same fractions [cellAt] uses, so a point is always
  * in the cell that was drawn there.
  */
@@ -31,6 +37,7 @@ fun HomeGridLayout(
     size: GridSize,
     entries: List<ResolvedEntry<Application>>,
     modifier: Modifier = Modifier,
+    minCellHeight: Dp = 0.dp,
     cellContent: @Composable (ResolvedEntry<Application>) -> Unit,
 ) {
     Layout(
@@ -44,7 +51,8 @@ fun HomeGridLayout(
         modifier = modifier,
     ) { measurables, constraints ->
         val width = if (constraints.hasBoundedWidth) constraints.maxWidth else constraints.minWidth
-        val height = if (constraints.hasBoundedHeight) constraints.maxHeight else constraints.minHeight
+        val available = if (constraints.hasBoundedHeight) constraints.maxHeight else constraints.minHeight
+        val height = gridHeight(available, size.rows, minCellHeight.roundToPx())
         val placeables = measurables.mapIndexed { index, measurable ->
             val e = entries[index].entry
             val fits = e.x >= 0 && e.y >= 0 && e.spanX >= 1 && e.spanY >= 1 &&
@@ -62,6 +70,13 @@ fun HomeGridLayout(
         }
     }
 }
+
+/**
+ * The grid's height: [available] (the 6 rows share it) unless that leaves a row shorter than
+ * [minCell], then `rows * minCell`. The one place that decides, so drawing, [cellAt],
+ * [isEmptyAtPage] and the widget adder's cell height all agree.
+ */
+internal fun gridHeight(available: Int, rows: Int, minCell: Int): Int = maxOf(available, rows * minCell)
 
 private fun edge(index: Int, total: Int, count: Int): Int = (index.toLong() * total / count).toInt()
 
@@ -106,6 +121,10 @@ fun isEmptyAt(
  * top-left corner, [pageSize] is the page's size, [insets] are the physical paddings
  * around the grid (system insets plus the 16dp side padding). The offset is made
  * relative to the padded grid first, as [cellAt] requires; a touch in the padding is empty.
+ *
+ * For the scrolling landscape grid, [minCellHeight] is the row floor [HomeGridLayout] was
+ * given (px) and [scrollY] how far the grid is scrolled (px): the touch is then looked up in
+ * the taller grid, `scrollY` further down. Both default to 0, the portrait behaviour.
  */
 fun isEmptyAtPage(
     offset: Offset,
@@ -117,7 +136,12 @@ fun isEmptyAtPage(
     size: GridSize,
     occupied: List<GridEntry>,
     layoutDirection: LayoutDirection = LayoutDirection.Ltr,
+    minCellHeight: Int = 0,
+    scrollY: Int = 0,
 ): Boolean {
-    val grid = IntSize(pageSize.width - left - right, pageSize.height - top - bottom)
-    return isEmptyAt(Offset(offset.x - left, offset.y - top), grid, size, occupied, layoutDirection)
+    val viewportHeight = pageSize.height - top - bottom
+    // Below the visible part of the grid is padding (and the chrome), not a cell.
+    if (offset.y - top >= viewportHeight) return true
+    val grid = IntSize(pageSize.width - left - right, gridHeight(viewportHeight, size.rows, minCellHeight))
+    return isEmptyAt(Offset(offset.x - left, offset.y - top + scrollY), grid, size, occupied, layoutDirection)
 }
