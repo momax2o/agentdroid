@@ -101,6 +101,9 @@ fun ArtifactsPage(
     undoTimeoutMillis: Long,
     pageVisible: Boolean,
     modifier: Modifier = Modifier,
+    /** An artifact the owner asked to see (from search); its tab is selected, then [onRequestConsumed] runs. */
+    requestedId: String? = null,
+    onRequestConsumed: () -> Unit = {},
 ) {
     val pinned by source.pinned.collectAsState(initial = null)
     val held by queue.hiddenKeys.collectAsState()
@@ -145,6 +148,8 @@ fun ArtifactsPage(
         modifier = modifier,
         notice = notice,
         onDismissNotice = { notice = null },
+        requestedId = requestedId,
+        onRequestConsumed = onRequestConsumed,
     )
 }
 
@@ -163,8 +168,15 @@ fun ArtifactsContent(
     modifier: Modifier = Modifier,
     notice: String? = null,
     onDismissNotice: () -> Unit = {},
+    requestedId: String? = null,
+    onRequestConsumed: () -> Unit = {},
 ) {
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(requestedId) {
+        val id = requestedId ?: return@LaunchedEffect
+        if (pinned.any { it.id == id }) selectedId = id
+        onRequestConsumed()
+    }
     var showPinSheet by remember { mutableStateOf(false) }
     // The unpinned one falls away, so the first tab takes over.
     val selected = pinned.firstOrNull { it.id == selectedId } ?: pinned.firstOrNull()

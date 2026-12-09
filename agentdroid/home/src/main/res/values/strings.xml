@@ -184,6 +184,12 @@
     <string name="artifacts_offline">Offline · last updated %1$s</string>
     <string name="artifacts_sign_in">Sign in to view</string>
     <string name="artifacts_gone">Link no longer available</string>
+    <string name="artifacts_gone_hint">Unpin it to remove it from this page.</string>
+    <string name="artifacts_offline_plain">You\'re offline. Connect to see this artifact.</string>
+    <string name="artifacts_sign_in_button">Sign in</string>
+    <string name="artifacts_sign_in_again">Sign in again</string>
+    <string name="artifacts_reload">Reload</string>
+    <string name="artifacts_crashed">This page stopped working.</string>
     <string name="artifacts_open_browser">Open in browser</string>
     <string name="artifacts_unpin">Unpin</string>
     <string name="artifacts_tab_a11y">%1$s, tab %2$d of %3$d</string>
@@ -191,6 +197,19 @@
     <string name="artifacts_failed_unpin">Couldn\'t unpin %1$s. Try again.</string>
     <string name="artifacts_open_unavailable">Nothing to open: this artifact has no web link.</string>
     <string name="artifacts_no_browser">No browser app found to open this link.</string>
+    <string name="artifacts_pin_target">Pin to Artifacts</string>
+    <string name="artifacts_pin_heading">Pin this artifact</string>
+    <string name="artifacts_pin_title_hint">Title</string>
+    <string name="artifacts_pin_button">Pin to Artifacts</string>
+    <string name="artifacts_pin_cancel">Cancel</string>
+    <string name="artifacts_pin_no_link">There\'s no web link to pin in what you shared.</string>
+    <string name="artifacts_pinned">Pinned to Artifacts</string>
+    <string name="artifacts_updated">Updated in Artifacts</string>
+    <string name="artifacts_pin_refused">Couldn\'t pin that link. Try again.</string>
+    <string name="artifacts_sign_in_title">Sign in to claude.ai</string>
+    <string name="artifacts_sign_in_done">Done</string>
+    <string name="artifacts_debug_open_title">Open a link (debug build)</string>
+    <string name="artifacts_debug_open">Open</string>
 
     <!-- Drawer -->
     <string name="drawer_for_now">For now</string>

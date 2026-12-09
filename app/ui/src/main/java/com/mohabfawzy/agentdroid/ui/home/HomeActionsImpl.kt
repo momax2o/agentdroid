@@ -68,3 +68,17 @@ internal fun rememberHomeActions(
         )
     }
 }
+
+/**
+ * A tap on an artifact in search asks for the Artifacts page. Search is a secondary page of the
+ * scaffold, so it is closed first (back to Home); only then does the Home pager turn to Artifacts.
+ */
+internal suspend fun showRequestedArtifact(
+    requested: String?,
+    closeSearch: suspend () -> Unit,
+    openPage: (PageKind) -> Unit,
+) {
+    if (requested == null) return
+    closeSearch()
+    openPage(PageKind.Artifacts)
+}

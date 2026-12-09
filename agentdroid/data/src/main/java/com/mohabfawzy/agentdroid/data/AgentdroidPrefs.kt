@@ -23,6 +23,7 @@ class AgentdroidPrefs(private val store: DataStore<AgentdroidData>) {
     val ai: Flow<AiSettings> = store.data.map { it.ai }.distinctUntilChanged()
     val importUndo: Flow<ImportUndo?> = store.data.map { it.importUndo }.distinctUntilChanged()
     val aiEnabled: Flow<Boolean> = settings.map { it.aiEnabled }.distinctUntilChanged()
+    val artifacts: Flow<List<PinnedArtifactEntry>> = store.data.map { it.artifacts }.distinctUntilChanged()
 
     suspend fun updateSettings(transform: (HomeSettings) -> HomeSettings) {
         store.updateData { it.copy(settings = transform(it.settings)) }
@@ -53,6 +54,10 @@ class AgentdroidPrefs(private val store: DataStore<AgentdroidData>) {
             data.copy(settings = undo.settings, layout = undo.layout, importUndo = null)
         }
         return undone
+    }
+
+    suspend fun updateArtifacts(transform: (List<PinnedArtifactEntry>) -> List<PinnedArtifactEntry>) {
+        store.updateData { it.copy(artifacts = transform(it.artifacts)) }
     }
 
     suspend fun setAiEnabled(enabled: Boolean) {

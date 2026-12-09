@@ -51,6 +51,7 @@ import com.mohabfawzy.agentdroid.home.R as HomeR
 import com.mohabfawzy.agentdroid.home.layout.DockLayout
 import com.mohabfawzy.agentdroid.ui.ai.ClaudeOrbController
 import com.mohabfawzy.agentdroid.ui.ai.selectOrb
+import com.mohabfawzy.agentdroid.ui.artifacts.ArtifactSelection
 import com.mohabfawzy.agentdroid.ui.duet.DuetSheetHost
 import com.mohabfawzy.agentdroid.home.undo.UndoQueue
 import com.mohabfawzy.agentdroid.ui.home.edit.HomeSettingsSheet
@@ -82,6 +83,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
@@ -236,6 +238,13 @@ internal class HomeComponent : ScaffoldComponent(), KoinComponent {
             pages = { currentUi.pages },
             search = { searchVM.search(it) },
         )
+        // A tap on an artifact in search asks for the Artifacts page; the page takes the request from there.
+        val artifactSelection = koinInject<ArtifactSelection>()
+        val requestedArtifact by artifactSelection.selected.collectAsState()
+        LaunchedEffect(requestedArtifact) {
+            // Search is a secondary page: close it, back to Home, then turn to the Artifacts page.
+            showRequestedArtifact(requestedArtifact, closeSearch = { currentState.navigateBack() }, openPage = actions::openPage)
+        }
         SideEffect {
             pager = controller
             homeIndex = ui.homeIndex

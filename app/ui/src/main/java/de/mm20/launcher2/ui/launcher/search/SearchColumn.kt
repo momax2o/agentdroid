@@ -1,7 +1,11 @@
 package de.mm20.launcher2.ui.launcher.search
 
 import com.mohabfawzy.agentdroid.ui.ai.LocalAskClaude
+import com.mohabfawzy.agentdroid.home.seams.ArtifactSource
 import com.mohabfawzy.agentdroid.ui.ai.askClaudeItem
+import com.mohabfawzy.agentdroid.ui.artifacts.ArtifactSelection
+import com.mohabfawzy.agentdroid.ui.artifacts.artifactSearchItems
+import org.koin.compose.koinInject
 import androidx.activity.compose.BackHandler
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.animation.AnimatedContent
@@ -123,6 +127,8 @@ fun SearchColumn(
 
     val query by viewModel.searchQuery
     val askClaude = LocalAskClaude.current
+    val pinnedArtifacts by koinInject<ArtifactSource>().pinned.collectAsState(emptyList())
+    val artifactSelection = koinInject<ArtifactSelection>()
     val isSearchEmpty by viewModel.isSearchEmpty
 
     val missingCalendarPermission by viewModel.missingCalendarPermission.collectAsState(false)
@@ -265,6 +271,7 @@ fun SearchColumn(
                 } else {
                 // Agentdroid: the Ask Claude row, nearest the search bar (the first item in both directions).
                 askClaudeItem(query, askClaude)
+                artifactSearchItems(query, pinnedArtifacts) { artifactSelection.select(it.id) }
                 if (!hideFavs && favoritesEnabled) {
                     SearchFavorites(
                         favorites = favorites,

@@ -126,6 +126,27 @@
             android:exported="false"
             android:theme="@style/LauncherTheme" />
 
+        <!-- claude.ai sign-in for the Artifacts page, opened from Claude settings. Not exported. -->
+        <activity
+            android:name="com.mohabfawzy.agentdroid.ui.artifacts.ArtifactSignInActivity"
+            android:exported="false"
+            android:theme="@style/LauncherTheme"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- Share target: "Pin to Artifacts" from Android's share sheet (text only). -->
+        <activity
+            android:name="com.mohabfawzy.agentdroid.ui.artifacts.PinArtifactActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="@string/artifacts_pin_target"
+            android:theme="@style/AgentdroidChatTheme">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
         <activity
             android:name="com.mohabfawzy.agentdroid.ui.importer.HomeImportActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"

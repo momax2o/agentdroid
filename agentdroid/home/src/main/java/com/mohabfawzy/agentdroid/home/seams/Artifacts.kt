@@ -61,7 +61,7 @@ const val OpenInBrowserTag = "artifact_open_in_browser"
  * link comes from outside, so javascript:, intent:, file:, content: and every other scheme is
  * refused here and nothing is launched for it.
  */
-internal object ArtifactLinks {
+object ArtifactLinks {
     private val HostChars = Regex("[A-Za-z0-9.-]+")
     private val Ipv6Literal = Regex("""\[[0-9A-Fa-f:.]+]""")
     private val EncodedTricks = Regex("%5c|%09|%0a|%0d", RegexOption.IGNORE_CASE)

@@ -95,6 +95,15 @@ data class HomeLayout(
 @Serializable
 data class ImportUndo(val settings: HomeSettings, val layout: HomeLayout)
 
+/** A claude.ai artifact the owner pinned to the Artifacts page. [url] is normalised and https. */
+@Serializable
+data class PinnedArtifactEntry(
+    val id: String,
+    val title: String,
+    val url: String,
+    val pinnedAt: Long,
+)
+
 @Serializable
 data class AgentdroidData(
     val schemaVersion: Int = 1,
@@ -102,4 +111,6 @@ data class AgentdroidData(
     val layout: HomeLayout = HomeLayout(),
     val ai: AiSettings = AiSettings(),
     val importUndo: ImportUndo? = null,
+    /** Pinned artifacts, in pin order. Absent in files written before Plan 5b. */
+    val artifacts: List<PinnedArtifactEntry> = emptyList(),
 )
