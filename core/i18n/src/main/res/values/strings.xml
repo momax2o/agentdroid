@@ -1133,4 +1133,11 @@
     <string name="preference_category_donate">Support the development</string>
     <string name="hold_to_close">Hold to close</string>
     <string name="release_to_close">Release to close</string>
+    <string name="about_made_by_title" translatable="false">Made by Mohab Fawzy</string>
+    <string name="about_made_by_summary" translatable="false">Agentdroid</string>
+    <string name="about_email_title">Email</string>
+    <string name="about_email_address" translatable="false">hello@fawzyismail.com</string>
+    <string name="about_coffee_title">Buy me a coffee</string>
+    <string name="about_coffee_summary" translatable="false">ko-fi.com/mohabfismail</string>
+    <string name="about_no_app_found">No app found to open this</string>
 </resources>
