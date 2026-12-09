@@ -218,6 +218,19 @@ class BindAndConfigureAppWidgetActivity : Activity() {
     }
 }
 
+/**
+ * What a phone widget starts as: as tall as the widget asks, filling the card's width, in its
+ * own colours and with no card of its own inside the stack's Glass card. All of it can be
+ * changed later from the stack menu's Widget settings.
+ */
+internal fun newAppWidgetConfig(widgetId: Int, minHeightDp: Int) = AppWidgetConfig(
+    widgetId = widgetId,
+    height = minHeightDp,
+    width = null,
+    background = false,
+    themeColors = false,
+)
+
 private class BindAndConfigureAppWidgetContract(
     private val density: Density,
 ) : ActivityResultContract<AppWidgetProviderInfo, Widget?>() {
@@ -237,10 +250,9 @@ private class BindAndConfigureAppWidgetContract(
             if (widgetId != null && widgetProviderInfo != null) {
                 return AppWidget(
                     id = UUID.randomUUID(),
-                    config = AppWidgetConfig(
-                        height = with(density) { widgetProviderInfo.minHeight.toDp() }.value.toInt(),
-                        width = with(density) { widgetProviderInfo.minWidth.toDp() }.value.toInt(),
+                    config = newAppWidgetConfig(
                         widgetId = widgetId,
+                        minHeightDp = with(density) { widgetProviderInfo.minHeight.toDp() }.value.toInt(),
                     ),
                 )
             } else {

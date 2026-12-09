@@ -72,10 +72,10 @@ class WidgetAdderTest {
 
     @Test
     fun aWidgetOnAnAppsPageTakesTheRowsItsHeightNeeds() = runBlocking {
-        // 250dp in 100dp rows is 3 rows: the block is 4 wide and 3 tall, at the first free row.
+        // 250dp plus the stack's chrome (80dp) in 100dp rows is 4 rows: the block is 4 wide and 4 tall.
         assertEquals(WidgetAddResult.Added, adder.addToAppsPage(appWidget(250), page = 1, cellHeightDp = 100f))
         val entry = layout.grid.single()
-        assertEquals(listOf(1, 0, 0, 4, 3), listOf(entry.page, entry.x, entry.y, entry.spanX, entry.spanY))
+        assertEquals(listOf(1, 0, 0, 4, 4), listOf(entry.page, entry.x, entry.y, entry.spanX, entry.spanY))
         assertEquals(HomeItem.Stack("00000000-0000-0000-0000-000000000001"), entry.item)
         assertEquals(UUID.fromString("00000000-0000-0000-0000-000000000001"), repo.created.single().parentId)
     }
