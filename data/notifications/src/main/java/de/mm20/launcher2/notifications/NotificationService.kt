@@ -5,12 +5,14 @@ import android.content.Intent
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
+import com.mohabfawzy.agentdroid.core.NotificationTap
 import com.mohabfawzy.agentdroid.core.SafeMode
 import de.mm20.launcher2.permissions.PermissionsManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import org.koin.android.ext.android.getKoin
 import org.koin.android.ext.android.inject
 import java.lang.ref.WeakReference
 
@@ -21,6 +23,18 @@ class NotificationService : NotificationListenerService() {
     private val notificationRepository: NotificationRepository by inject()
 
     private val permissionsManager: PermissionsManager by inject()
+
+    // Optional: a build without a binding never crashes the listener.
+    private val tap: NotificationTap? by lazy { getKoin().getOrNull<NotificationTap>() }
+
+    // The tap reads other apps' notifications; whatever it throws must not take the
+    // listener down, and nothing is logged because a message could carry notification text.
+    private inline fun forwardToTap(block: (NotificationTap) -> Unit) {
+        try {
+            tap?.let(block)
+        } catch (_: Throwable) {
+        }
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         return Service.START_STICKY
@@ -46,6 +60,7 @@ class NotificationService : NotificationListenerService() {
             }
 
             notificationRepository.setNotifications(notifications)
+            forwardToTap { it.onConnected(statusBarNotifications.toList()) }
         }
     }
 
@@ -77,6 +92,7 @@ class NotificationService : NotificationListenerService() {
         super.onNotificationRemoved(sbn)
         if (SafeMode.isActive) return
         notificationRepository.onNotificationRemoved(sbn.key)
+        forwardToTap { it.onRemoved(sbn) }
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification, rankingMap: RankingMap) {
@@ -88,6 +104,7 @@ class NotificationService : NotificationListenerService() {
         val notification = Notification(sbn, ranking)
 
         notificationRepository.onNotificationPosted(notification)
+        forwardToTap { it.onPosted(sbn) }
     }
 
     override fun onListenerDisconnected() {
@@ -95,6 +112,7 @@ class NotificationService : NotificationListenerService() {
         if (SafeMode.isActive) return
         permissionsManager.reportNotificationListenerState(false)
         notificationRepository.setNotifications(emptyList())
+        forwardToTap { it.onDisconnected() }
         Log.d("MM20", "Notification listener disconnected")
     }
 

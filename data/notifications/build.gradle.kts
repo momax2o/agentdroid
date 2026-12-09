@@ -38,6 +38,12 @@ android {
         }
     }
     namespace = "de.mm20.launcher2.notifications"
+
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
 }
 
 dependencies {
@@ -51,4 +57,7 @@ dependencies {
     implementation(project(":core:permissions"))
     implementation(project(":agentdroid:core"))
 
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
 }
