@@ -77,6 +77,7 @@ import kotlinx.coroutines.launch
 import com.mohabfawzy.agentdroid.ai.R as AiR
 import com.mohabfawzy.agentdroid.home.R as HomeR
 import com.mohabfawzy.agentdroid.ui.ai.AiSettingsActivity
+import com.mohabfawzy.agentdroid.ui.importer.HomeImportActivity
 
 /** Test tags of the Pages sheet: `"<prefix><PageRef.key>"`. */
 const val PagesUpTag = "pages_up_"
@@ -89,6 +90,7 @@ const val PagesAddTag = "pages_add"
 /** Test tags of the Home settings sheet. */
 const val SettingsAiTag = "settings_ai"
 const val SettingsClaudeTag = "settings_claude"
+const val SettingsImportTag = "settings_import"
 const val SettingsKeyboardTag = "settings_keyboard"
 const val SettingsAllTag = "settings_all"
 const val SettingsDockTagPrefix = "settings_dock_"
@@ -425,6 +427,7 @@ fun HomeSettingsSheet(
             onOpenKeyboardChange = onOpenKeyboardChange,
             onAllSettings = onAllSettings,
             onClaudeSettings = { context.startActivity(Intent(context, AiSettingsActivity::class.java)) },
+            onImport = { context.startActivity(Intent(context, HomeImportActivity::class.java)) },
         )
     }
 }
@@ -439,6 +442,7 @@ internal fun HomeSettingsSheetContent(
     onOpenKeyboardChange: (Boolean) -> Unit,
     onAllSettings: () -> Unit,
     onClaudeSettings: () -> Unit = {},
+    onImport: () -> Unit = {},
 ) {
     Column(
         modifier = Modifier
@@ -461,6 +465,13 @@ internal fun HomeSettingsSheetContent(
             style = GlassButtonStyle.Secondary,
             icon = GlassIcons.Spark,
             modifier = Modifier.fillMaxWidth().testTag(SettingsClaudeTag),
+        )
+        GlassButton(
+            text = stringResource(HomeR.string.import_settings_entry),
+            onClick = onImport,
+            style = GlassButtonStyle.Secondary,
+            icon = GlassIcons.Image,
+            modifier = Modifier.fillMaxWidth().testTag(SettingsImportTag),
         )
         BasicText(
             text = stringResource(HomeR.string.home_settings_dock),
