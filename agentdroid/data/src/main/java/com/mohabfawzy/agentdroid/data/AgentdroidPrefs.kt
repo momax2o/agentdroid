@@ -21,6 +21,7 @@ class AgentdroidPrefs(private val store: DataStore<AgentdroidData>) {
     val settings: Flow<HomeSettings> = store.data.map { it.settings }.distinctUntilChanged()
     val layout: Flow<HomeLayout> = store.data.map { it.layout }.distinctUntilChanged()
     val ai: Flow<AiSettings> = store.data.map { it.ai }.distinctUntilChanged()
+    val importUndo: Flow<ImportUndo?> = store.data.map { it.importUndo }.distinctUntilChanged()
     val aiEnabled: Flow<Boolean> = settings.map { it.aiEnabled }.distinctUntilChanged()
 
     suspend fun updateSettings(transform: (HomeSettings) -> HomeSettings) {
@@ -33,6 +34,25 @@ class AgentdroidPrefs(private val store: DataStore<AgentdroidData>) {
 
     suspend fun updateAi(transform: (AiSettings) -> AiSettings) {
         store.updateData { it.copy(ai = transform(it.ai)) }
+    }
+
+    /**
+     * Writes an imported home and keeps the previous settings and layout for [undoImport], in one
+     * update: either both happen or neither does.
+     */
+    suspend fun applyImport(settings: HomeSettings, layout: HomeLayout) {
+        store.updateData { it.copy(settings = settings, layout = layout, importUndo = ImportUndo(it.settings, it.layout)) }
+    }
+
+    /** Puts back what [applyImport] replaced and forgets it. False when there is nothing to undo. */
+    suspend fun undoImport(): Boolean {
+        var undone = false
+        store.updateData { data ->
+            val undo = data.importUndo ?: return@updateData data
+            undone = true
+            data.copy(settings = undo.settings, layout = undo.layout, importUndo = null)
+        }
+        return undone
     }
 
     suspend fun setAiEnabled(enabled: Boolean) {

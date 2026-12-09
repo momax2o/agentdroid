@@ -127,6 +127,12 @@
             android:theme="@style/LauncherTheme" />
 
         <activity
+            android:name="com.mohabfawzy.agentdroid.ui.importer.HomeImportActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
+            android:exported="false"
+            android:theme="@style/LauncherTheme" />
+
+        <activity
             android:name=".launcher.ImportThemeActivity"
             android:excludeFromRecents="true"
             android:exported="true"

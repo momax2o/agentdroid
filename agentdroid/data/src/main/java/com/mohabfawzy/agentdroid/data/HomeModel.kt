@@ -88,10 +88,18 @@ data class HomeLayout(
     val seeded: Boolean = false,
 )
 
+/**
+ * What Home looked like just before a home-screen import was confirmed, so Undo can put it back
+ * exactly. Written in the same update as the import itself.
+ */
+@Serializable
+data class ImportUndo(val settings: HomeSettings, val layout: HomeLayout)
+
 @Serializable
 data class AgentdroidData(
     val schemaVersion: Int = 1,
     val settings: HomeSettings = HomeSettings(),
     val layout: HomeLayout = HomeLayout(),
     val ai: AiSettings = AiSettings(),
+    val importUndo: ImportUndo? = null,
 )
