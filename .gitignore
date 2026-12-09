@@ -297,3 +297,9 @@ fabric.properties
 
 .kotlin
 /.superpowers/
+
+# Planning and personal documents stay local
+/docs/plans/
+/docs/spec/
+/docs/research/
+/docs/github-settings-proposal.md
