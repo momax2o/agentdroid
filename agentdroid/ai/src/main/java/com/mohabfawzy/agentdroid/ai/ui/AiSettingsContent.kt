@@ -40,7 +40,7 @@ import com.mohabfawzy.agentdroid.ai.api.ModelCatalog
 import com.mohabfawzy.agentdroid.ai.chat.UsageSummary
 import com.mohabfawzy.agentdroid.ai.model.AiAction
 import com.mohabfawzy.agentdroid.data.AiSettings
-import com.mohabfawzy.agentdroid.data.ClaudeBackend
+import com.mohabfawzy.agentdroid.data.AskTarget
 import com.mohabfawzy.agentdroid.data.SpeechLanguage
 import com.mohabfawzy.agentdroid.data.VoiceInput
 import com.mohabfawzy.agentdroid.glass.controls.GlassButton
@@ -57,8 +57,7 @@ const val RemoveKeyTag = "ai-settings-remove"
 const val TestConnectionTag = "ai-settings-test"
 const val TestResultTag = "ai-settings-test-result"
 const val ClearHistoryTag = "ai-settings-clear"
-const val BackendApiTag = "ai-settings-backend-api"
-const val BackendAppTag = "ai-settings-backend-app"
+fun targetRowTag(target: AskTarget) = "ai-settings-target-${target.name}"
 fun modelRowTag(id: String) = "ai-settings-model-$id"
 
 sealed interface TestState {
@@ -78,8 +77,8 @@ data class AiSettingsState(
     val replacePrompt: ReplacePrompt? = null,
     /** A key is stored but can't be read now (the phone is locked). */
     val keyLocked: Boolean = false,
-    /** Whether the official Claude app is on this phone. */
-    val claudeAppInstalled: Boolean = true,
+    /** The app targets that are not on this phone. */
+    val notInstalled: Set<AskTarget> = emptySet(),
 )
 
 data class AiSettingsCallbacks(
@@ -87,7 +86,7 @@ data class AiSettingsCallbacks(
     val onRemoveKey: () -> Unit,
     val onTest: () -> Unit,
     val onModel: (String) -> Unit,
-    val onBackend: (ClaudeBackend) -> Unit = {},
+    val onDefaultTarget: (AskTarget) -> Unit = {},
     val onVoiceInput: (VoiceInput) -> Unit,
     val onLanguage: (SpeechLanguage) -> Unit,
     val onSpeak: (Boolean) -> Unit,
@@ -121,7 +120,8 @@ fun AiSettingsContent(state: AiSettingsState, callbacks: AiSettingsCallbacks, mo
             GlassIconButton(GlassIcons.Close, stringResource(R.string.ai_chat_close), callbacks.onBack)
         }
 
-        BackendCard(state, callbacks)
+        DefaultTargetCard(state, callbacks)
+        BasicText(stringResource(R.string.ai_target_hint), style = GlassTheme.typography.meta)
         KeyCard(state, callbacks, onRemove = { confirmRemove = true })
         TestCard(state.test, callbacks.onTest)
         ModelCard(state.settings.model, callbacks.onModel)
@@ -174,24 +174,28 @@ private fun SectionTitle(text: String) {
     BasicText(text, style = GlassTheme.typography.title, modifier = Modifier.semantics { heading() })
 }
 
+private fun AskTarget.noteRes(): Int = when (this) {
+    AskTarget.Agentdroid -> R.string.ai_target_agentdroid_note
+    AskTarget.ClaudeApp -> R.string.ai_target_claude_note
+    AskTarget.ChatGpt -> R.string.ai_target_chatgpt_note
+    AskTarget.MausBot -> R.string.ai_target_mausbot_note
+}
+
 @Composable
-private fun BackendCard(state: AiSettingsState, callbacks: AiSettingsCallbacks) {
+private fun DefaultTargetCard(state: AiSettingsState, callbacks: AiSettingsCallbacks) {
     GlassCard(Modifier.fillMaxWidth()) {
         SectionTitle(stringResource(R.string.ai_settings_backend))
-        RadioRow(
-            label = stringResource(R.string.ai_backend_api),
-            note = stringResource(R.string.ai_backend_api_note),
-            selected = state.settings.backend == ClaudeBackend.Api,
-            onSelect = { callbacks.onBackend(ClaudeBackend.Api) },
-            modifier = Modifier.testTag(BackendApiTag),
-        )
-        RadioRow(
-            label = stringResource(R.string.ai_backend_app),
-            note = stringResource(if (state.claudeAppInstalled) R.string.ai_backend_app_note else R.string.ai_backend_app_missing),
-            selected = state.settings.backend == ClaudeBackend.ClaudeApp,
-            onSelect = { callbacks.onBackend(ClaudeBackend.ClaudeApp) },
-            modifier = Modifier.testTag(BackendAppTag),
-        )
+        for (target in AskTarget.entries) {
+            // Not installed can still be picked: the orb then says so when it is used.
+            val missing = target in state.notInstalled
+            RadioRow(
+                label = stringResource(target.labelRes),
+                note = stringResource(if (missing) R.string.ai_target_not_installed else target.noteRes()),
+                selected = state.settings.defaultTarget == target,
+                onSelect = { callbacks.onDefaultTarget(target) },
+                modifier = Modifier.testTag(targetRowTag(target)),
+            )
+        }
     }
 }
 

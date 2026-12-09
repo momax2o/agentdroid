@@ -349,6 +349,7 @@ internal class HomeComponent : ScaffoldComponent(), KoinComponent {
                 onOrbTap = { orb.onTap(actions) },
                 onOrbHoldStart = { orb.onHoldStart(actions) },
                 onOrbHoldEnd = { cancelled -> orb.onHoldEnd(cancelled) },
+                onOrbHoldMove = { position -> orb.onHoldMove(position) },
             )
         }
 

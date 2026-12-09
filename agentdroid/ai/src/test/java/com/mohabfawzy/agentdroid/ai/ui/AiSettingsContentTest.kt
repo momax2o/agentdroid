@@ -28,7 +28,7 @@ import com.mohabfawzy.agentdroid.ai.chat.UsageSummary
 import com.mohabfawzy.agentdroid.ai.model.AiError
 import com.mohabfawzy.agentdroid.ai.model.Usage
 import com.mohabfawzy.agentdroid.data.AiSettings
-import com.mohabfawzy.agentdroid.data.ClaudeBackend
+import com.mohabfawzy.agentdroid.data.AskTarget
 import com.mohabfawzy.agentdroid.glass.theme.GlassTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -52,8 +52,8 @@ class AiSettingsContentTest {
         settings: AiSettings = AiSettings(),
         replacePrompt: ReplacePrompt? = null,
         keyLocked: Boolean = false,
-        claudeAppInstalled: Boolean = true,
-    ) = AiSettingsState(keyLastFour, settings, usage, test, replacePrompt, keyLocked, claudeAppInstalled)
+        notInstalled: Set<AskTarget> = emptySet(),
+    ) = AiSettingsState(keyLastFour, settings, usage, test, replacePrompt, keyLocked, notInstalled)
 
     private fun show(
         state: AiSettingsState,
@@ -85,33 +85,44 @@ class AiSettingsContentTest {
     )
 
     @Test
-    fun backendRowsRenderAndSelectionCallsBack() {
-        val picked = mutableListOf<ClaudeBackend>()
+    fun fourTargetRowsRenderWithTheirNotesAndSelectionCallsBack() {
+        val picked = mutableListOf<AskTarget>()
         show(state(), AiSettingsCallbacks(
-            onPasteKey = {}, onRemoveKey = {}, onTest = {}, onModel = {}, onBackend = { picked += it },
+            onPasteKey = {}, onRemoveKey = {}, onTest = {}, onModel = {}, onDefaultTarget = { picked += it },
             onVoiceInput = {}, onLanguage = {}, onSpeak = {}, onClearHistory = {}, onBack = {},
         ))
-        rule.onNodeWithText("Ask Claude with").assertExists()
-        rule.onNodeWithText("Agentdroid, with your API key").assertExists()
+        rule.onNodeWithText("Send to by default").assertExists()
+        for (target in AskTarget.entries) rule.onNodeWithTag(targetRowTag(target)).assertExists()
         rule.onNodeWithText("Can set alarms, text and call for you. Billed per use by Anthropic.").assertExists()
-        rule.onNodeWithText("The Claude app, with your subscription").assertExists()
-        rule.onNodeWithText("Opens the Claude app with what you typed or said. No API key needed.").assertExists()
-        rule.onNodeWithTag(BackendApiTag).assertIsSelected()
-        rule.onNodeWithTag(BackendAppTag).performScrollTo().performClick()
-        assertEquals(listOf(ClaudeBackend.ClaudeApp), picked)
+        rule.onNodeWithText("Opens the Claude app with what you said. Uses your subscription.").assertExists()
+        rule.onNodeWithText("Opens ChatGPT with what you said.").assertExists()
+        rule.onNodeWithText("Opens MausBot with what you said.").assertExists()
+        rule.onNodeWithText("Hold the orb, then slide onto an app before you let go to send there instead.").assertExists()
+        rule.onNodeWithTag(targetRowTag(AskTarget.Agentdroid)).assertIsSelected()
+        rule.onNodeWithTag(targetRowTag(AskTarget.ChatGpt)).performScrollTo().performClick()
+        assertEquals(listOf(AskTarget.ChatGpt), picked)
     }
 
     @Test
-    fun claudeAppSelectedShowsItSelected() {
-        show(state(settings = AiSettings(backend = ClaudeBackend.ClaudeApp)))
-        rule.onNodeWithTag(BackendAppTag).assertIsSelected()
+    fun theDefaultTargetShowsItSelected() {
+        show(state(settings = AiSettings(defaultTarget = AskTarget.MausBot)))
+        rule.onNodeWithTag(targetRowTag(AskTarget.MausBot)).assertIsSelected()
     }
 
     @Test
-    fun notInstalledLineShowsWhenTheClaudeAppIsMissing() {
-        show(state(claudeAppInstalled = false))
-        rule.onNodeWithText("The Claude app isn't installed.").assertExists()
-        rule.onAllNodes(androidx.compose.ui.test.hasText("Opens the Claude app", substring = true)).assertCountEquals(0)
+    fun notInstalledLineShowsForAMissingAppAndItCanStillBePicked() {
+        val picked = mutableListOf<AskTarget>()
+        show(
+            state(notInstalled = setOf(AskTarget.ChatGpt)),
+            AiSettingsCallbacks(
+                onPasteKey = {}, onRemoveKey = {}, onTest = {}, onModel = {}, onDefaultTarget = { picked += it },
+                onVoiceInput = {}, onLanguage = {}, onSpeak = {}, onClearHistory = {}, onBack = {},
+            ),
+        )
+        rule.onNodeWithText("Not installed").assertExists()
+        rule.onAllNodes(androidx.compose.ui.test.hasText("Opens ChatGPT", substring = true)).assertCountEquals(0)
+        rule.onNodeWithTag(targetRowTag(AskTarget.ChatGpt)).performScrollTo().performClick()
+        assertEquals(listOf(AskTarget.ChatGpt), picked)
     }
 
     @Test

@@ -33,6 +33,7 @@ import com.mohabfawzy.agentdroid.ai.ui.ReplacePrompt
 import com.mohabfawzy.agentdroid.ai.ui.TestState
 import com.mohabfawzy.agentdroid.data.AgentdroidPrefs
 import com.mohabfawzy.agentdroid.data.AiSettings
+import com.mohabfawzy.agentdroid.data.AskTarget
 import com.mohabfawzy.agentdroid.glass.theme.GlassMaterialTheme
 import com.mohabfawzy.agentdroid.safemode.SafeModeActivity
 import java.time.YearMonth
@@ -56,13 +57,13 @@ class AiSettingsActivity : ComponentActivity(), KoinComponent {
         val store: ChatStore,
         val provider: AiProvider,
         val prefs: AgentdroidPrefs,
-        val claudeApp: ClaudeAppHandoff,
+        val handoff: AppHandoff,
     )
 
     private var deps by mutableStateOf<Deps?>(null)
     private var keyLastFour by mutableStateOf<String?>(null)
     private var keyLocked by mutableStateOf(false)
-    private var claudeAppInstalled by mutableStateOf(true)
+    private var notInstalled by mutableStateOf<Set<AskTarget>>(emptySet())
     private var test by mutableStateOf<TestState>(TestState.Idle)
     private var replacePrompt by mutableStateOf<ReplacePrompt?>(null)
 
@@ -79,7 +80,7 @@ class AiSettingsActivity : ComponentActivity(), KoinComponent {
         lifecycleScope.launch(Dispatchers.IO) {
             val loaded = Deps(get(), get(), get(), get(), get(), get())
             deps = loaded
-            claudeAppInstalled = loaded.claudeApp.isInstalled()
+            notInstalled = missingApps(loaded.handoff)
             refreshKey(loaded.keys)
         }
         setContent {
@@ -89,13 +90,13 @@ class AiSettingsActivity : ComponentActivity(), KoinComponent {
                 val data by remember(d) { d?.store?.data ?: emptyFlow() }.collectAsState(initial = ChatData())
                 val usage = summarizeUsage(data.usage, YearMonth.now(ZoneId.systemDefault()).toString())
                 AiSettingsContent(
-                    state = AiSettingsState(keyLastFour, settings, usage, test, replacePrompt, keyLocked, claudeAppInstalled),
+                    state = AiSettingsState(keyLastFour, settings, usage, test, replacePrompt, keyLocked, notInstalled),
                     callbacks = AiSettingsCallbacks(
                         onPasteKey = ::pasteKey,
                         onRemoveKey = ::removeKey,
                         onTest = ::testConnection,
                         onModel = { id -> update { it.copy(model = id) } },
-                        onBackend = { b -> update { it.copy(backend = b) } },
+                        onDefaultTarget = { t -> update { it.copy(defaultTarget = t) } },
                         onVoiceInput = { v -> update { it.copy(voiceInput = v) } },
                         onLanguage = { l -> update { it.copy(speechLanguage = l) } },
                         onSpeak = { on -> update { it.copy(speakAnswers = on) } },
@@ -119,14 +120,17 @@ class AiSettingsActivity : ComponentActivity(), KoinComponent {
 
     override fun onResume() {
         super.onResume()
-        // The owner may have installed the Claude app while this screen was in the background.
-        deps?.let { claudeAppInstalled = it.claudeApp.isInstalled() }
+        // The owner may have installed an app while this screen was in the background.
+        deps?.let { notInstalled = missingApps(it.handoff) }
     }
 
     override fun onDestroy() {
         super.onDestroy()
         pendingKey = null
     }
+
+    private fun missingApps(handoff: AppHandoff): Set<AskTarget> =
+        AskTarget.entries.filterNot { handoff.isInstalled(it) }.toSet()
 
     private fun update(transform: (AiSettings) -> AiSettings) {
         val d = deps ?: return

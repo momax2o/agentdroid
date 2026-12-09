@@ -20,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.input.pointer.pointerInput
@@ -75,6 +76,8 @@ class HomeDockActions(
     val onOrbTap: () -> Unit,
     val onOrbHoldStart: () -> Unit,
     val onOrbHoldEnd: (cancelled: Boolean) -> Unit,
+    /** The finger during a hold, in root coordinates (first where it landed). */
+    val onOrbHoldMove: (Offset) -> Unit = {},
 )
 
 internal val NoDockActions = HomeDockActions({}, {}, {}, {}, {}, {}, {})
@@ -218,6 +221,7 @@ private fun DockOrb(
                         current.onOrbHoldEnd(cancelled)
                     }
                 },
+                onHoldMove = { position -> if (holding.value) current.onOrbHoldMove(position) },
             ),
         contentAlignment = Alignment.Center,
     ) {

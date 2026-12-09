@@ -17,6 +17,10 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.mohabfawzy.agentdroid.glass.theme.GlassTheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.mohabfawzy.agentdroid.data.AskTarget
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -90,6 +94,26 @@ class AskClaudeRowTest {
         rule.onNodeWithText("Ask Claude · Enter").assertExists()
         rule.onNodeWithText("weather in cairo").assertExists()
         rule.onNodeWithContentDescription("Ask Claude: weather in cairo").assertExists()
+    }
+
+    @Test
+    fun rowLabelFollowsTheDefaultTarget() {
+        val labels = mapOf(
+            AskTarget.Agentdroid to "Ask Claude · Enter",
+            AskTarget.ClaudeApp to "Ask Claude · Enter",
+            AskTarget.ChatGpt to "Ask ChatGPT · Enter",
+            AskTarget.MausBot to "Ask MausBot · Enter",
+        )
+        var target by mutableStateOf(AskTarget.Agentdroid)
+        rule.setContent { GlassTheme(reduceMotion = true) { AskClaudeRow("hi", onAsk = {}, target = target) } }
+        for ((t, label) in labels) {
+            target = t
+            rule.waitForIdle()
+            rule.onNodeWithText(label).assertExists()
+        }
+        target = AskTarget.ChatGpt
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Ask ChatGPT: hi").assertExists()
     }
 
     @Test

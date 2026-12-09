@@ -27,15 +27,19 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mohabfawzy.agentdroid.ai.R as AiR
-import com.mohabfawzy.agentdroid.data.ClaudeBackend
+import com.mohabfawzy.agentdroid.ai.ui.askNameRes
+import com.mohabfawzy.agentdroid.data.AskTarget
 import com.mohabfawzy.agentdroid.glass.icons.GlassIcons
 import com.mohabfawzy.agentdroid.glass.surface.GlassCard
 import com.mohabfawzy.agentdroid.glass.theme.GlassTheme
 import org.koin.compose.koinInject
 
-/** Sends a search query to Claude. Nothing calls it until the owner presses Enter or taps the row. */
+/** Sends a search query to the default target (Claude unless the owner picked another app). Nothing calls it until the owner presses Enter or taps the row. */
 fun interface AskClaude {
     fun ask(query: String)
+
+    /** Where [ask] sends it; names the row ("Ask ChatGPT · Enter"). */
+    val target: AskTarget get() = AskTarget.Agentdroid
 }
 
 /** The search surface's way to ask Claude. Null means Claude is off: no row, and Enter is unchanged. */
@@ -68,9 +72,16 @@ fun rememberAskClaude(): AskClaude? {
     val entry = koinInject<AskClaudeEntry>()
     val context = LocalContext.current
     val available by entry.available.collectAsState(initial = false)
-    val backend by entry.backend.collectAsState(initial = ClaudeBackend.Api)
-    return remember(entry, context, available, backend) {
-        if (available) AskClaude { query -> entry.ask(context, query, backend) } else null
+    val chosen by entry.target.collectAsState(initial = AskTarget.Agentdroid)
+    return remember(entry, context, available, chosen) {
+        if (available) {
+            object : AskClaude {
+                override val target = chosen
+                override fun ask(query: String) = entry.ask(context, query, chosen)
+            }
+        } else {
+            null
+        }
     }
 }
 
@@ -78,14 +89,15 @@ fun rememberAskClaude(): AskClaude? {
 fun LazyListScope.askClaudeItem(query: String, ask: AskClaude?) {
     if (ask == null || query.isBlank()) return
     item(key = "ask_claude") {
-        AskClaudeRow(query, onAsk = { ask.ask(query) }, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+        AskClaudeRow(query, onAsk = { ask.ask(query) }, target = ask.target, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
     }
 }
 
-/** "Ask Claude · Enter" with the query under it. At least 56dp tall; tapping it asks. */
+/** "Ask Claude · Enter" (or ChatGPT, MausBot) with the query under it. At least 56dp tall; tapping it asks. */
 @Composable
-fun AskClaudeRow(query: String, onAsk: () -> Unit, modifier: Modifier = Modifier) {
-    val description = stringResource(AiR.string.ai_ask_row_desc, query)
+fun AskClaudeRow(query: String, onAsk: () -> Unit, modifier: Modifier = Modifier, target: AskTarget = AskTarget.Agentdroid) {
+    val name = stringResource(target.askNameRes)
+    val description = stringResource(AiR.string.ai_ask_row_desc, name, query)
     val colors = GlassTheme.colors
     GlassCard(
         modifier = modifier
@@ -102,7 +114,7 @@ fun AskClaudeRow(query: String, onAsk: () -> Unit, modifier: Modifier = Modifier
                 colorFilter = ColorFilter.tint(colors.textPrimary),
             )
             Column(Modifier.weight(1f)) {
-                BasicText(stringResource(AiR.string.ai_ask_row), style = GlassTheme.typography.bodyStrong)
+                BasicText(stringResource(AiR.string.ai_ask_row, name), style = GlassTheme.typography.bodyStrong)
                 BasicText(query, style = GlassTheme.typography.meta, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }

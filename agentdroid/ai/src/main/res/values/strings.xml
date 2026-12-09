@@ -96,8 +96,8 @@
     <string name="ai_unresolved_contacts_off">Contacts access is off, so people can\'t be found.</string>
 
     <!-- Ask row in search -->
-    <string name="ai_ask_row">Ask Claude · Enter</string>
-    <string name="ai_ask_row_desc">Ask Claude: %1$s</string>
+    <string name="ai_ask_row">Ask %1$s · Enter</string>
+    <string name="ai_ask_row_desc">Ask %1$s: %2$s</string>
 
     <!-- Settings -->
     <string name="ai_settings_title">Claude</string>
@@ -119,13 +119,19 @@
     <string name="ai_model_opus">Opus 5.5 · capable · $4 / $20</string>
     <string name="ai_model_sonnet">Sonnet 5.5 · faster · $2 / $10</string>
     <string name="ai_model_haiku">Haiku 5.5 · fastest · $0.10 / $0.50</string>
-    <string name="ai_settings_backend">Ask Claude with</string>
-    <string name="ai_backend_api">Agentdroid, with your API key</string>
-    <string name="ai_backend_api_note">Can set alarms, text and call for you. Billed per use by Anthropic.</string>
-    <string name="ai_backend_app">The Claude app, with your subscription</string>
-    <string name="ai_backend_app_note">Opens the Claude app with what you typed or said. No API key needed.</string>
-    <string name="ai_backend_app_missing">The Claude app isn\'t installed.</string>
-    <string name="ai_claude_app_missing">Install the Claude app, or switch to your API key in Claude settings.</string>
+    <string name="ai_settings_backend">Send to by default</string>
+    <string name="ai_target_agentdroid">Agentdroid</string>
+    <string name="ai_target_claude">Claude</string>
+    <string name="ai_target_chatgpt">ChatGPT</string>
+    <string name="ai_target_mausbot">MausBot</string>
+    <string name="ai_target_agentdroid_note">Can set alarms, text and call for you. Billed per use by Anthropic.</string>
+    <string name="ai_target_claude_note">Opens the Claude app with what you said. Uses your subscription.</string>
+    <string name="ai_target_chatgpt_note">Opens ChatGPT with what you said.</string>
+    <string name="ai_target_mausbot_note">Opens MausBot with what you said.</string>
+    <string name="ai_target_not_installed">Not installed</string>
+    <string name="ai_target_hint">Hold the orb, then slide onto an app before you let go to send there instead.</string>
+    <string name="ai_target_missing">%1$s isn\'t installed. Pick another app in Claude settings.</string>
+    <string name="ai_picker_default_desc">%1$s, release here to send</string>
     <string name="ai_settings_voice">Voice input</string>
     <string name="ai_voice_on_device">Hold the orb: on-device recognition</string>
     <string name="ai_voice_wispr">Wispr Flow: the orb opens the keyboard</string>

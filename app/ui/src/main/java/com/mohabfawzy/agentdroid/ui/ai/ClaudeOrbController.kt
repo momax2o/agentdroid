@@ -4,15 +4,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import com.mohabfawzy.agentdroid.ai.R
 import com.mohabfawzy.agentdroid.ai.model.AiError
 import com.mohabfawzy.agentdroid.ai.ui.ListeningOverlay
 import com.mohabfawzy.agentdroid.ai.ui.ListeningState
+import com.mohabfawzy.agentdroid.ai.ui.PickerChip
+import com.mohabfawzy.agentdroid.ai.ui.TargetPicker
 import com.mohabfawzy.agentdroid.ai.voice.SpeechAvailability
 import com.mohabfawzy.agentdroid.ai.voice.SpeechEvent
 import com.mohabfawzy.agentdroid.ai.voice.SpeechInput
 import com.mohabfawzy.agentdroid.data.AiSettings
-import com.mohabfawzy.agentdroid.data.ClaudeBackend
+import com.mohabfawzy.agentdroid.data.AskTarget
 import com.mohabfawzy.agentdroid.data.VoiceInput
 import com.mohabfawzy.agentdroid.glass.orb.OrbMode
 import com.mohabfawzy.agentdroid.home.seams.HomeActions
@@ -30,21 +34,23 @@ private const val RESULT_WAIT_MILLIS = 3_000L
 private const val MIN_SPEECH_MILLIS = 1_000L
 
 /**
- * The orb with Claude behind it. A tap opens the chat with the keyboard; a hold listens on
- * the device and, on release, opens the chat with what was said. Everything runs on the
- * main thread ([scope] must be a main scope). Nothing speech-related is created until the
- * first hold, and nothing that was said is ever logged.
+ * The orb with Claude behind it. A tap opens the default target ([AiSettings.defaultTarget]); a hold
+ * listens on the device and, on release, sends what was said. While held, the other available apps
+ * show above the orb: sliding onto one before letting go sends there instead ([onHoldMove] reports the
+ * finger, [Overlay] reports where the chips are). Everything runs on the main thread ([scope] must be a
+ * main scope). Nothing speech-related is created until the first hold, and nothing that was said is
+ * ever logged.
  *
- * With [ClaudeBackend.ClaudeApp] the chat is never opened: a tap and a Wispr Flow hold open the
- * Claude app, and a hold hands what was said to it through [handoff]. A speech failure there is a
- * short message ([showError]), since there is no chat sheet to carry it.
+ * A target that is Agentdroid opens the chat sheet; an app target is handed the text through [handoff],
+ * and a speech failure there is a short message ([showError], except a missing microphone, whose Allow
+ * button lives in the chat sheet).
  */
 class ClaudeOrbController(
     private val speech: SpeechInput,
     private val settings: StateFlow<AiSettings>,
     private val hasKey: () -> Boolean,
     private val openChat: (ChatStart) -> Unit,
-    private val handoff: ClaudeAppHandoff,
+    private val handoff: AppHandoff,
     private val showError: (AiError) -> Unit,
     private val scope: CoroutineScope,
     private val now: () -> Long,
@@ -59,6 +65,18 @@ class ClaudeOrbController(
     /** What the listening overlay shows; null while it is hidden. */
     val overlay: StateFlow<ListeningState?> = _overlay.asStateFlow()
 
+    private val _picker = MutableStateFlow<TargetPicker?>(null)
+
+    /** The apps to slide onto while the orb is held; null when there is nothing to pick or no hold. */
+    val picker: StateFlow<TargetPicker?> = _picker.asStateFlow()
+
+    /** Where each chip is on screen (root coordinates), reported by the overlay. */
+    private val chipBounds = mutableMapOf<AskTarget, Rect>()
+    private var offered: List<PickerChip> = emptyList()
+    private var holdDefault = AskTarget.Agentdroid
+    private var hovered: AskTarget? = null
+    private var anchor: Offset? = null
+
     private var listening = false
     private var finishing: Job? = null
     private var heldAt = 0L
@@ -67,24 +85,31 @@ class ClaudeOrbController(
     private var kept: SpeechEvent? = null
     private var waiter: CompletableDeferred<SpeechEvent>? = null
 
-    private fun inClaudeApp() = settings.value.backend == ClaudeBackend.ClaudeApp
+    private fun defaultTarget() = settings.value.defaultTarget
 
-    override fun onTap(actions: HomeActions) = if (inClaudeApp()) handoff.open() else openChat(ChatStart.Keyboard)
+    override fun onTap(actions: HomeActions) = deliver(ChatStart.Keyboard, defaultTarget())
 
     override fun onHoldStart(actions: HomeActions) {
         if (listening || finishing?.isActive == true) return
-        // No key is fine in Claude app mode: nothing goes to the API.
-        val keyboardOnly = settings.value.voiceInput == VoiceInput.WisprFlow || (!inClaudeApp() && !hasKey())
+        val target = defaultTarget()
+        // No key is fine for an app target: nothing goes to the API.
+        val keyboardOnly = settings.value.voiceInput == VoiceInput.WisprFlow || (target == AskTarget.Agentdroid && !hasKey())
         if (keyboardOnly) {
-            deliver(ChatStart.Keyboard)
+            deliver(ChatStart.Keyboard, target)
             return
         }
         when (speech.availability()) {
-            SpeechAvailability.NoOnDeviceRecognizer -> deliver(ChatStart.Keyboard)
-            SpeechAvailability.NoPermission -> deliver(ChatStart.SpeechFailed(AiError.MicPermission))
+            SpeechAvailability.NoOnDeviceRecognizer -> deliver(ChatStart.Keyboard, target)
+            SpeechAvailability.NoPermission -> deliver(ChatStart.SpeechFailed(AiError.MicPermission), target)
             SpeechAvailability.Ready -> {
                 heldAt = now()
                 kept = null
+                holdDefault = target
+                hovered = null
+                anchor = null
+                chipBounds.clear()
+                offered = offeredChips(target)
+                publishPicker()
                 listening = true
                 _mode.value = OrbMode.Listening
                 _overlay.value = ListeningState.Listening("")
@@ -105,9 +130,43 @@ class ClaudeOrbController(
         }
     }
 
+    /** The available apps other than [default], then [default] itself. Empty when there is nothing else to pick. */
+    private fun offeredChips(default: AskTarget): List<PickerChip> {
+        val others = AskTarget.entries
+            .filter { it != default && (if (it == AskTarget.Agentdroid) hasKey() else handoff.isInstalled(it)) }
+        if (others.isEmpty()) return emptyList()
+        return others.map { PickerChip(it, isDefault = false) } + PickerChip(default, isDefault = true)
+    }
+
+    private fun publishPicker() {
+        val chips = offered
+        _picker.value = if (chips.isEmpty()) null else {
+            TargetPicker(chips, chips.indexOfFirst { it.target == (hovered ?: holdDefault) }, anchor)
+        }
+    }
+
+    /** The overlay's report of where a chip is, in root coordinates. */
+    internal fun onChipBounds(target: AskTarget, bounds: Rect) {
+        chipBounds[target] = bounds
+    }
+
+    /** The finger during a hold, in root coordinates. The first one is where it landed. */
+    override fun onHoldMove(position: Offset) {
+        if (!listening) return
+        val first = anchor == null
+        if (first) anchor = position
+        val over = chipBounds.entries.firstOrNull { position in it.value }?.key
+        if (first || over != hovered) {
+            hovered = over
+            publishPicker()
+        }
+    }
+
     override fun onHoldEnd(cancelled: Boolean) {
         if (!listening) return
         listening = false
+        // Over a chip: that app. Anywhere else (the orb included): the default.
+        val target = hovered ?: holdDefault
         if (cancelled) {
             speech.cancel()
             kept = null
@@ -124,21 +183,21 @@ class ClaudeOrbController(
             val result = withTimeoutOrNull(RESULT_WAIT_MILLIS) { deferred.await() }
             if (result == null) speech.cancel()
             val start = startFor(result, heldFor)
-            if (start != null) deliver(start)
+            if (start != null) deliver(start, target)
             kept = null
             waiter = null
             hide()
         }
     }
 
-    private fun deliver(start: ChatStart) {
-        if (!inClaudeApp()) {
+    private fun deliver(start: ChatStart, target: AskTarget) {
+        if (target == AskTarget.Agentdroid) {
             openChat(start)
             return
         }
         when (start) {
-            ChatStart.Keyboard -> handoff.open()
-            is ChatStart.Send -> handoff.send(start.text)
+            ChatStart.Keyboard -> handoff.open(target)
+            is ChatStart.Send -> handoff.send(target, start.text)
             // The chat sheet is the only place with an Allow button for the mic;
             // a toast would leave no way to grant it in this mode.
             is ChatStart.SpeechFailed ->
@@ -156,12 +215,17 @@ class ClaudeOrbController(
 
     private fun hide() {
         _overlay.value = null
+        _picker.value = null
+        chipBounds.clear()
+        hovered = null
+        anchor = null
         _mode.value = OrbMode.Idle
     }
 
     @Composable
     override fun Overlay(modifier: Modifier) {
         val state by overlay.collectAsState()
-        state?.let { ListeningOverlay(it, modifier) }
+        val picker by picker.collectAsState()
+        state?.let { ListeningOverlay(it, modifier, picker, ::onChipBounds) }
     }
 }

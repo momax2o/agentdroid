@@ -4,28 +4,28 @@ import android.content.Context
 import android.content.Intent
 import com.mohabfawzy.agentdroid.data.AgentdroidPrefs
 import com.mohabfawzy.agentdroid.data.AiSettings
-import com.mohabfawzy.agentdroid.data.ClaudeBackend
+import com.mohabfawzy.agentdroid.data.AskTarget
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 /**
- * "Ask Claude" for a search query: opens the chat with [query] sent, or, in Claude app mode,
- * hands [query] to the Claude app. [available] follows the AI switch in settings, so a surface can
- * hide the entry when Claude is off; [backend] follows the "Ask Claude with" choice.
+ * "Ask Claude" for a search query: opens the chat with [query] sent, or hands [query] to the app the
+ * owner picked. [available] follows the AI switch in settings, so a surface can hide the entry when
+ * Claude is off; [target] follows the "Send to by default" choice.
  */
 class AskClaudeEntry(
     val available: Flow<Boolean>,
     settings: Flow<AiSettings>,
-    private val handoff: ClaudeAppHandoff,
+    private val handoff: AppHandoff,
 ) {
-    constructor(prefs: AgentdroidPrefs, handoff: ClaudeAppHandoff) : this(prefs.aiEnabled, prefs.ai, handoff)
+    constructor(prefs: AgentdroidPrefs, handoff: AppHandoff) : this(prefs.aiEnabled, prefs.ai, handoff)
 
-    val backend: Flow<ClaudeBackend> = settings.map { it.backend }.distinctUntilChanged()
+    val target: Flow<AskTarget> = settings.map { it.defaultTarget }.distinctUntilChanged()
 
-    fun ask(context: Context, query: String, backend: ClaudeBackend = ClaudeBackend.Api) {
-        if (backend == ClaudeBackend.ClaudeApp) {
-            handoff.send(query.trim())
+    fun ask(context: Context, query: String, target: AskTarget = AskTarget.Agentdroid) {
+        if (target != AskTarget.Agentdroid) {
+            handoff.send(target, query.trim())
             return
         }
         val intent = ChatActivity.intent(context, ChatStart.Send(query.trim(), false))

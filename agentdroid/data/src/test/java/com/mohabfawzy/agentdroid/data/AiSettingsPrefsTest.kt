@@ -63,7 +63,7 @@ class AiSettingsPrefsTest {
         assertEquals(VoiceInput.OnDevice, ai.voiceInput)
         assertEquals(SpeechLanguage.Auto, ai.speechLanguage)
         assertEquals(true, ai.speakAnswers)
-        assertEquals(ClaudeBackend.Api, ai.backend)
+        assertEquals(AskTarget.Agentdroid, ai.defaultTarget)
         assertEquals(ai, AgentdroidData().ai)
     }
 
@@ -81,13 +81,40 @@ class AiSettingsPrefsTest {
     }
 
     @Test
-    fun oldAiSettingsWithoutBackendDecodeToApi() = runBlocking {
+    fun oldAiSettingsWithoutBackendDecodeToAgentdroid() = runBlocking {
         file.writeText(
             """{"schemaVersion":1,"ai":{"model":"claude-haiku-5-5","voiceInput":"WisprFlow"}}""",
         )
         val ai = AgentdroidPrefs.forFile(file, newScope()).ai.first()
-        assertEquals(ClaudeBackend.Api, ai.backend)
+        assertEquals(AskTarget.Agentdroid, ai.defaultTarget)
         assertEquals(VoiceInput.WisprFlow, ai.voiceInput)
+    }
+
+    private fun decode(ai: String): AiSettings = runBlocking {
+        file.writeText("""{"schemaVersion":1,"ai":$ai}""")
+        AgentdroidPrefs.forFile(file, newScope()).ai.first()
+    }
+
+    @Test
+    fun oldBackendApiMapsToAgentdroid() {
+        assertEquals(AskTarget.Agentdroid, decode("""{"model":"claude-haiku-5-5","backend":"Api"}""").defaultTarget)
+    }
+
+    @Test
+    fun oldBackendClaudeAppMapsToClaudeApp() {
+        val ai = decode("""{"model":"claude-haiku-5-5","backend":"ClaudeApp"}""")
+        assertEquals(AskTarget.ClaudeApp, ai.defaultTarget)
+        assertEquals("claude-haiku-5-5", ai.model)
+    }
+
+    @Test
+    fun aNewDefaultTargetWinsOverAnOldBackend() {
+        assertEquals(AskTarget.MausBot, decode("""{"defaultTarget":"MausBot","backend":"ClaudeApp"}""").defaultTarget)
+    }
+
+    @Test
+    fun aNewDefaultTargetReadsBack() {
+        assertEquals(AskTarget.ChatGpt, decode("""{"defaultTarget":"ChatGpt"}""").defaultTarget)
     }
 
     @Test
@@ -97,7 +124,7 @@ class AiSettingsPrefsTest {
             voiceInput = VoiceInput.WisprFlow,
             speechLanguage = SpeechLanguage.ArabicEgypt,
             speakAnswers = false,
-            backend = ClaudeBackend.ClaudeApp,
+            defaultTarget = AskTarget.ChatGpt,
         )
         // In memory: the update is visible to the flow and leaves the other sections alone.
         val fake = AgentdroidPrefs(FakeStore())

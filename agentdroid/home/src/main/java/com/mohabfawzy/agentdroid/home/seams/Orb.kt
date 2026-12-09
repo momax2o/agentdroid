@@ -3,6 +3,7 @@ package com.mohabfawzy.agentdroid.home.seams
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import com.mohabfawzy.agentdroid.data.PageKind
 import com.mohabfawzy.agentdroid.glass.orb.OrbMode
 import com.mohabfawzy.agentdroid.home.R
@@ -25,6 +26,9 @@ interface OrbController {
     fun onTap(actions: HomeActions)
     fun onHoldStart(actions: HomeActions)
     fun onHoldEnd(cancelled: Boolean)
+
+    /** The finger during a hold, in root coordinates; the first call is where it landed. */
+    fun onHoldMove(position: Offset) = Unit
 
     /** Drawn over all of Home, above everything else. The default draws nothing. */
     @Composable

@@ -79,7 +79,7 @@ val agentdroidAiModule = module {
 
     single<SpeechInput> { AndroidSpeechInput(androidContext()) }
     single { AnswerSpeaker(androidContext()) }
-    single<ClaudeAppHandoff> { AndroidClaudeAppHandoff(androidContext()) }
+    single<AppHandoff> { AndroidAppHandoff(androidContext()) }
 
     single {
         val context: Context = androidContext()
